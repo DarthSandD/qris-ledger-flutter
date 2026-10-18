@@ -14,25 +14,65 @@
 # unless Home renders — this is the gate that stops untested APKs reaching
 # Darren (the 2026-10-18 Pigeon-JNI / R8 crash was invisible to widget tests
 # because JNI bindings only resolve on a real Android runtime).
+#
+# ROBUSTNESS (2026-10-18, Run 39120294900): the previous version failed after
+# 60s while the UI dump showed ONLY the Android system ANR dialog
+# ("Process system isn't responding" — Close app / Wait). The emulator's
+# system process was wedged (install took 3+ min, boot 7 min); logcat showed
+# NO NoSuchMethodError / FATAL EXCEPTION and NO "Aplikasi gagal memuat" — the
+# app was never actually evaluated. So this version (a) dismisses a system
+# ANR dialog by tapping "Wait" and keeps polling instead of failing on it,
+# and (b) polls for 180s instead of 60s. It still FAILS CLOSED on real app
+# failure: the init-error screen, a crash signature in logcat, or Home never
+# rendering inside the extended window.
 set -eu
 
 ls -lh apk/app-release.apk
 adb install -r apk/app-release.apk
 adb shell am start -n com.darren.qrisledger/.MainActivity
 
+# Dismiss an ANR dialog by tapping its "Wait" button.
+# The UI dump is XML; the button node looks like:
+#   <node ... text="Wait" ... bounds="[x1,y1][x2,y2]" ... />
+# Parse the bounds, tap the centre. If parsing fails, warn and continue
+# polling — the dialog may clear on its own, and the final Home check
+# still fails closed if Home never renders.
+dismiss_anr() {
+  line=$(grep 'text="Wait"' /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
+  if [ -z "$line" ]; then
+    echo "ANR dialog shown but no Wait button found in dump; continuing"
+    return 0
+  fi
+  coords=$(printf '%s\n' "$line" | sed -n 's/.*text="Wait"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' || true)
+  if [ -z "$coords" ]; then
+    echo "ANR dialog shown but Wait bounds unparsable; continuing"
+    return 0
+  fi
+  x=$(printf '%s\n' "$coords" | awk '{ print int(($1 + $3) / 2) }')
+  y=$(printf '%s\n' "$coords" | awk '{ print int(($2 + $4) / 2) }')
+  echo "Dismissing ANR dialog: tapping Wait at $x,$y"
+  adb shell input tap "$x" "$y" || true
+}
+
 i=1
-while [ "$i" -le 12 ]; do
+while [ "$i" -le 36 ]; do
   sleep 5
   adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
   adb pull /sdcard/window_dump.xml /tmp/window_dump.xml >/dev/null 2>&1 || true
   if [ -f /tmp/window_dump.xml ]; then
+    # Real app failure — fail immediately, with the dump + crash lines.
     if grep -q "Aplikasi gagal memuat" /tmp/window_dump.xml; then
       echo "FAIL: init-error screen shown"
       cat /tmp/window_dump.xml
       adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
       exit 1
     fi
-    if grep -q "QRIS Ledger" /tmp/window_dump.xml && grep -q "Scan QRIS" /tmp/window_dump.xml; then
+    # Emulator system ANR — environment wedge, NOT an app failure.
+    # Dismiss and keep polling; do NOT fail on it.
+    if grep -q "isn't responding" /tmp/window_dump.xml; then
+      echo "attempt $i: ANR dialog shown — dismissing and continuing"
+      dismiss_anr
+    elif grep -q "QRIS Ledger" /tmp/window_dump.xml && grep -q "Scan QRIS" /tmp/window_dump.xml; then
       echo "PASS: Home rendered"
       exit 0
     fi
@@ -40,7 +80,7 @@ while [ "$i" -le 12 ]; do
   i=$((i + 1))
 done
 
-echo "FAIL: Home did not render within 60s"
+echo "FAIL: Home did not render within 180s"
 cat /tmp/window_dump.xml || true
 adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
 exit 1

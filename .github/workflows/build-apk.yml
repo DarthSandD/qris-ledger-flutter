@@ -67,7 +67,7 @@ jobs:
   smoke-test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out repo (smoke-test script lives here)
         uses: actions/checkout@v4
