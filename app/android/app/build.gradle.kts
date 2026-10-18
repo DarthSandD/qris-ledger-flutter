@@ -51,3 +51,9 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // OverlayActivity extends AppCompatActivity; appcompat was never declared,
+    // so the import was unresolved on the compile classpath.
+    implementation("androidx.appcompat:appcompat:1.7.1")
+}
