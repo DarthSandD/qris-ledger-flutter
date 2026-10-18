@@ -57,7 +57,13 @@ class _BootstrapAppState extends State<BootstrapApp> {
       await SupabaseService.instance
           .init()
           .timeout(const Duration(seconds: 10));
-      await AppState.instance.init().timeout(const Duration(seconds: 20));
+      // 60s (was 20s): CI smoke Run 39125121554 on the API 30 emulator
+      // showed init timing out at exactly 20s on a very slow cold first
+      // launch (emulator boot 382s, APK install 260s) — the timeout was
+      // the failure, not a hang. Real-device init is <2s, so the 60s bound
+      // still fails closed on a genuine hang; the loading shell shows
+      // meanwhile and the error screen + Retry still appear on failure.
+      await AppState.instance.init().timeout(const Duration(seconds: 60));
       if (mounted) setState(() => _ready = true);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
