@@ -96,7 +96,7 @@ jobs:
           api-level: 33
           arch: x86_64
           target: default
-          profile: Pixel 5
+          profile: pixel_5
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
