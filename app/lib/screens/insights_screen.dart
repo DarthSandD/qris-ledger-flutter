@@ -62,7 +62,7 @@ class InsightsScreen extends StatelessWidget {
         final walletEntries = byWallet.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
 
-        Color catColor(String c) => AppColors.categoryColor(c, cats);
+        Color catColor(String c) => context.palette.categoryColor(c, cats);
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -72,7 +72,7 @@ class InsightsScreen extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -80,7 +80,7 @@ class InsightsScreen extends StatelessWidget {
                         SizedBox(height: 2),
                         Text(
                           'Pola pengeluaranmu dalam satu pandangan.',
-                          style: TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.palette.muted),
                         ),
                       ],
                     ),
@@ -99,20 +99,20 @@ class InsightsScreen extends StatelessWidget {
               Text(
                 kindToneFooter(),
                 style:
-                    const TextStyle(color: AppColors.muted, fontSize: 12),
+                    TextStyle(color: context.palette.muted, fontSize: 12),
               ),
               const SizedBox(height: 16),
               const Text('Per kategori',
                   style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               if (catEntries.isEmpty)
-                const Card(
+                Card(
                   child: Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
                       'Belum ada transaksi lunas bulan ini.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: context.palette.muted),
                     ),
                   ),
                 )
@@ -142,8 +142,8 @@ class InsightsScreen extends StatelessWidget {
                                               '${(e.value / (total == 0 ? 1 : total) * 100).round()}%',
                                           color: catColor(e.key),
                                           radius: 34,
-                                          titleStyle: const TextStyle(
-                                            color: Colors.white,
+                                          titleStyle: TextStyle(
+                                            color: context.palette.chartLabel,
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12,
                                           ),
@@ -154,10 +154,10 @@ class InsightsScreen extends StatelessWidget {
                                 Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Total',
                                       style: TextStyle(
-                                        color: AppColors.muted,
+                                        color: context.palette.muted,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -225,7 +225,7 @@ class InsightsScreen extends StatelessWidget {
                                 barRods: [
                                   BarChartRodData(
                                     toY: (last7[i]['sum'] as int).toDouble(),
-                                    color: AppColors.violet,
+                                    color: context.palette.violet,
                                     width: 20,
                                     borderRadius: const BorderRadius.vertical(
                                       top: Radius.circular(6),
@@ -269,13 +269,13 @@ class InsightsScreen extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               if (walletEntries.isEmpty)
-                const Card(
+                Card(
                   child: Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
                       'Belum ada transaksi lunas.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: context.palette.muted),
                     ),
                   ),
                 )

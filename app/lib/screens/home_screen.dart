@@ -85,7 +85,7 @@ class HomeScreen extends StatelessWidget {
                         'Masukkan gaji & pembagian kantong supaya Saku '
                         'bisa menunjukkan sisa bulan ini.',
                         style: AppType.caption
-                            .copyWith(color: AppColors.muted),
+                            .copyWith(color: context.palette.muted),
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
@@ -110,7 +110,7 @@ class HomeScreen extends StatelessWidget {
               // ---- Hero: sisa gaji + pace. The ONE gradient. ----
               Container(
                 decoration: BoxDecoration(
-                  gradient: AppColors.heroGradient,
+                  gradient: context.palette.heroGradient,
                   borderRadius: BorderRadius.circular(AppRadii.hero),
                   boxShadow: AppShadows.hero,
                 ),
@@ -208,8 +208,8 @@ class HomeScreen extends StatelessWidget {
                                   horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
                                 color: onTrack
-                                    ? AppColors.teal.withValues(alpha: 0.28)
-                                    : AppColors.amber.withValues(alpha: 0.30),
+                                    ? context.palette.teal.withValues(alpha: 0.28)
+                                    : context.palette.amber.withValues(alpha: 0.30),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Row(
@@ -274,7 +274,7 @@ class HomeScreen extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(
                                       vertical: 16),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary,
+                                    color: context.palette.primary,
                                     borderRadius: BorderRadius.circular(16),
                                     boxShadow: AppShadows.fab,
                                   ),
@@ -314,10 +314,10 @@ class HomeScreen extends StatelessWidget {
                   const Spacer(),
                   GestureDetector(
                     onTap: () => onGoTab(1),
-                    child: const Text(
+                    child: Text(
                       'Lihat semua →',
                       style: TextStyle(
-                        color: AppColors.primary,
+                        color: context.palette.primaryDark,
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
                       ),
@@ -339,7 +339,7 @@ class HomeScreen extends StatelessWidget {
                 Text(
                   'Belum ada pengeluaran hari ini.',
                   style: AppType.caption
-                      .copyWith(color: AppColors.muted),
+                      .copyWith(color: context.palette.muted),
                 )
               else
                 for (int i = 0; i < todayTxs.length; i++)
@@ -398,7 +398,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 kindToneFooter(),
-                style: AppType.caption.copyWith(color: AppColors.muted),
+                style: AppType.caption.copyWith(color: context.palette.muted),
               ),
               const SizedBox(height: 10),
               // Pocket card: the Kantongmu rows sit inside a pocket
@@ -408,8 +408,8 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     for (int i = 0; i < statuses.length; i++) ...[
                       if (i > 0)
-                        const Divider(
-                            height: 1, color: AppColors.borderSoft),
+                        Divider(
+                            height: 1, color: context.palette.borderSoft),
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: SakuStaggerIn(
@@ -445,10 +445,17 @@ class _BucketRow extends StatelessWidget {
     final over = status.status == 'over';
     final warning = status.status == 'warning';
     final color = over
-        ? AppColors.primary
+        ? context.palette.primary
         : warning
-            ? AppColors.amber
-            : AppColors.bucketColor(status.bucket);
+            ? context.palette.amber
+            : context.palette.bucketColor(status.bucket);
+    // Text variant: the fill `color` would fail text contrast in dark
+    // mode (e.g. plain red on ink), so the `%` label uses this.
+    final textColor = over
+        ? context.palette.primaryDark
+        : warning
+            ? context.palette.amberDark
+            : context.palette.bucketTextColor(status.bucket);
     final pct = status.pct.isInfinite ? 999.0 : status.pct;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,7 +481,7 @@ class _BucketRow extends StatelessWidget {
                   Text(
                     meaning,
                     style: AppType.caption
-                        .copyWith(color: AppColors.muted),
+                        .copyWith(color: context.palette.muted),
                   ),
                 ],
               ),
@@ -482,7 +489,7 @@ class _BucketRow extends StatelessWidget {
             Text(
               '${pct.round()}%',
               style: TextStyle(
-                  fontWeight: FontWeight.w800, color: color, fontSize: 16),
+                  fontWeight: FontWeight.w800, color: textColor, fontSize: 16),
             ),
           ],
         ),
@@ -499,7 +506,7 @@ class _BucketRow extends StatelessWidget {
                   : 'Terpakai ${display(status.spent)} dari '
                       '${display(status.limit)} · '
                       'sisa ${display(status.remaining)}',
-          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          style: TextStyle(color: context.palette.muted, fontSize: 12),
         ),
       ],
     );

@@ -161,7 +161,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -169,7 +169,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                           SizedBox(height: 2),
                           Text(
                             'Semua pengeluaranmu yang tercatat.',
-                            style: TextStyle(color: AppColors.muted),
+                            style: TextStyle(color: context.palette.muted),
                           ),
                         ],
                       ),
@@ -238,14 +238,14 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         child: _TotalChip(
                             label: 'Lunas',
                             value: state.displayAmt(paid),
-                            color: AppColors.teal),
+                            color: context.palette.tealDark),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _TotalChip(
                             label: 'Menunggu',
                             value: state.displayAmt(pending),
-                            color: AppColors.amber),
+                            color: context.palette.amberDark),
                       ),
                     ],
                   ),
@@ -277,10 +277,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text(
+                              Text(
                                 'Tidak ada transaksi yang cocok.',
                                 style:
-                                    TextStyle(color: AppColors.muted),
+                                    TextStyle(color: context.palette.muted),
                               ),
                               const SizedBox(height: 8),
                               TextButton(

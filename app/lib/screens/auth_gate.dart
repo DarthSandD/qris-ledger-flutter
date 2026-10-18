@@ -128,9 +128,9 @@ class _AuthGateState extends State<AuthGate> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Satu langkah lagi: bagi gajimu supaya batas bulanan bisa dihitung.',
-                style: TextStyle(color: AppColors.muted),
+                style: TextStyle(color: context.palette.muted),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -194,10 +194,10 @@ class _AuthGateState extends State<AuthGate> {
                   fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Akunmu sendiri — datamu terisolasi per akun (RLS). '
               'Tanpa login bank, tanpa auto-pay.',
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 16),
             TextField(
