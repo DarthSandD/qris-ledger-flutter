@@ -132,17 +132,40 @@ dismiss_permission() {
   return 0
 }
 
+# DEVICE-LOSS FAIL-FAST (2026-10-19, Run 39160617405): the emulator died
+# mid-poll (`adb: device offline` → `device 'emulator-5554' not found`).
+# The loop kept acting on the STALE /tmp/window_dump.xml for 30+ attempts
+# (it re-printed "onboarding shown" from a dead device), then after FAIL
+# the bare `adb logcat -d` BLOCKED waiting for a device until the 40-min
+# job timeout killed the job ("operation was canceled"). Two guards:
+# (a) delete the dump before each attempt and count consecutive
+# dump/pull failures — 3 in a row means the emulator is gone, exit FAIL
+# immediately instead of polling a corpse; (b) wrap every logcat with
+# `timeout 15` so a dead device can never hang the job again.
+dead=0
 i=1
 while [ "$i" -le 36 ]; do
   sleep 5
-  adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/window_dump.xml /tmp/window_dump.xml >/dev/null 2>&1 || true
+  rm -f /tmp/window_dump.xml
+  timeout 20 adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+  timeout 20 adb pull /sdcard/window_dump.xml /tmp/window_dump.xml >/dev/null 2>&1 || true
+  if [ ! -f /tmp/window_dump.xml ]; then
+    dead=$((dead + 1))
+    echo "attempt $i: adb dump/pull failed ($dead/3) — device may be gone"
+    if [ "$dead" -ge 3 ]; then
+      echo "FAIL: emulator died (adb device lost, 3 consecutive dump failures)"
+      exit 1
+    fi
+    i=$((i + 1))
+    continue
+  fi
+  dead=0
   if [ -f /tmp/window_dump.xml ]; then
     # Real app failure — fail immediately, with the dump + crash lines.
     if grep -q "Aplikasi gagal memuat" /tmp/window_dump.xml; then
       echo "FAIL: init-error screen shown"
       cat /tmp/window_dump.xml
-      adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
+      timeout 15 adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
       exit 1
     fi
     # Emulator system ANR — environment wedge, NOT an app failure.
@@ -166,5 +189,5 @@ done
 
 echo "FAIL: Home did not render within 180s"
 cat /tmp/window_dump.xml || true
-adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
+timeout 15 adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
 exit 1
