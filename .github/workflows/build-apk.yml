@@ -93,13 +93,13 @@ jobs:
       - name: Emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 33
           arch: x86_64
           target: default
-          profile: Nexus 5X
-          ram-size: 4096M
+          profile: Pixel 5
+          ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu auto -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # SINGLE LINE ON PURPOSE: the runner executes the `script:` block
           # line by line (each line its own `sh -c`), so a multi-line `for`
           # loop dies with "expecting done". The real logic lives in
