@@ -1,6 +1,8 @@
+import java.util.Properties
+
 // Standard Flutter template: read local.properties for the version that
 // `flutter build` writes from pubspec.yaml.
-val localProperties = java.util.Properties()
+val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
