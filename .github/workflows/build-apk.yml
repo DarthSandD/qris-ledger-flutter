@@ -61,9 +61,21 @@ jobs:
   # Pigeon-JNI / R8 crash (NoSuchMethodError on
   # SharedPreferencesApiRegistrar.getAll) that widget tests CANNOT catch —
   # JNI bindings only resolve on a real Android runtime. This job installs
-  # the exact artifact the build job produced onto an API 34 emulator,
-  # launches the app, and FAILS unless Home renders. It blocks delivery:
-  # no APK goes to Darren until this job is green.
+  # the exact artifact the build job produced onto an emulator, launches
+  # the app, and FAILS unless Home renders. It blocks delivery: no APK
+  # goes to Darren until this job is green.
+  #
+  # EMULATOR ENVIRONMENT (2026-10-18, Run 39122620129): the previous
+  # config (API 34, Pixel 6, swiftshader_indirect, default 2GB RAM) failed
+  # 4x on the ENVIRONMENT, never on the app — System UI ANR that could not
+  # process its own dismiss tap, plus swiftshader "Failed to find
+  # ColorBuffer / Failed to bind to texture" errors. So this run changes
+  # ONLY the environment, not the harness (the ANR-dismissal + 180s poll
+  # harness works correctly): API 30 (lighter system image, still far
+  # above minSdk 24), Nexus 5X (smaller 1080x1920 screen = less GPU
+  # fill than Pixel 6), GPU auto (lets the emulator use KVM hardware
+  # acceleration when available instead of the struggling
+  # swiftshader_indirect path), RAM 4096M (System UI headroom).
   smoke-test:
     needs: build
     runs-on: ubuntu-latest
@@ -81,12 +93,13 @@ jobs:
       - name: Emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 30
           arch: x86_64
           target: default
-          profile: pixel_6
+          profile: Nexus 5X
+          ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu auto -noaudio -no-boot-anim -camera-back none
           # SINGLE LINE ON PURPOSE: the runner executes the `script:` block
           # line by line (each line its own `sh -c`), so a multi-line `for`
           # loop dies with "expecting done". The real logic lives in
