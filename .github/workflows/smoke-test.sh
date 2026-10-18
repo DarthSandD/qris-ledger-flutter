@@ -30,7 +30,23 @@
 set -eu
 
 ls -lh apk/app-release.apk
-adb install -r apk/app-release.apk
+# Install with retries (Run 39139975644): a single `adb install` died with
+# "Failure calling service package: Broken pipe (32)" and `set -eu`
+# killed the script before any UI polling. Earlier runs installed fine,
+# so this is a transient emulator/package-service flake — retry 3x.
+attempt=1
+while [ "$attempt" -le 3 ]; do
+  if adb install -r apk/app-release.apk; then
+    break
+  fi
+  echo "adb install attempt $attempt failed — retrying"
+  attempt=$((attempt + 1))
+  sleep 10
+done
+if [ "$attempt" -gt 3 ]; then
+  echo "FAIL: adb install failed after 3 attempts"
+  exit 1
+fi
 # Pre-grant CAMERA before launch: the app requests it at startup and the
 # permission dialog (com.android.permissioncontroller) otherwise blocks the
 # UI-dump poll until it expires — Run 39127125978 proved init succeeds but
