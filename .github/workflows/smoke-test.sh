@@ -29,6 +29,13 @@ set -eu
 
 ls -lh apk/app-release.apk
 adb install -r apk/app-release.apk
+# Pre-grant CAMERA before launch: the app requests it at startup and the
+# permission dialog (com.android.permissioncontroller) otherwise blocks the
+# UI-dump poll until it expires — Run 39127125978 proved init succeeds but
+# the harness never tapped Allow. Grant needs the app installed first.
+# `|| true` (well, echo): keep going under `set -eu` if grant fails; the
+# dialog fallback below handles that case.
+adb shell pm grant com.darren.qrisledger android.permission.CAMERA || echo "pm grant CAMERA failed — dialog fallback will handle it"
 adb shell am start -n com.darren.qrisledger/.MainActivity
 
 # Dismiss an ANR dialog by tapping its "Wait" button.
@@ -54,6 +61,28 @@ dismiss_anr() {
   adb shell input tap "$x" "$y" || true
 }
 
+# Belt-and-braces fallback: if the permission dialog still appears (grant
+# failed, permission revoked, OEM variant), tap its Allow button.
+# Buttons are "WHILE USING THE APP" / "ONLY THIS TIME" / "DENY" — tap the
+# first one present, preferring WHILE USING THE APP.
+dismiss_permission() {
+  for label in "WHILE USING THE APP" "Allow" "ONLY THIS TIME"; do
+    line=$(grep "text=\"$label\"" /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
+    if [ -n "$line" ]; then
+      coords=$(printf '%s\n' "$line" | sed -n "s/.*text=\"$label\"[^>]*bounds=\"\\[\\([0-9]*\\),\\([0-9]*\\)\\]\\[\\([0-9]*\\),\\([0-9]*\\)\\].*/\\1 \\2 \\3 \\4/p" || true)
+      if [ -n "$coords" ]; then
+        x=$(printf '%s\n' "$coords" | awk '{ print int(($1 + $3) / 2) }')
+        y=$(printf '%s\n' "$coords" | awk '{ print int(($2 + $4) / 2) }')
+        echo "Dismissing permission dialog: tapping $label at $x,$y"
+        adb shell input tap "$x" "$y" || true
+        return 0
+      fi
+    fi
+  done
+  echo "Permission dialog shown but no Allow button found in dump; continuing"
+  return 0
+}
+
 i=1
 while [ "$i" -le 36 ]; do
   sleep 5
@@ -72,6 +101,9 @@ while [ "$i" -le 36 ]; do
     if grep -q "isn't responding" /tmp/window_dump.xml; then
       echo "attempt $i: ANR dialog shown — dismissing and continuing"
       dismiss_anr
+    elif grep -q "take pictures and record video" /tmp/window_dump.xml; then
+      echo "attempt $i: CAMERA permission dialog shown — tapping Allow and continuing"
+      dismiss_permission
     elif grep -q "QRIS Ledger" /tmp/window_dump.xml && grep -q "Scan QRIS" /tmp/window_dump.xml; then
       echo "PASS: Home rendered"
       exit 0
