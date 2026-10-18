@@ -46,13 +46,22 @@ adb shell am start -n com.darren.qrisledger/.MainActivity
 # Parse the bounds, tap the centre. If parsing fails, warn and continue
 # polling — the dialog may clear on its own, and the final Home check
 # still fails closed if Home never renders.
+# NODE-LOCAL BOUNDS PARSE (2026-10-18, Run 39137189271): uiautomator emits
+# the whole hierarchy as ONE single line, so grepping the line and running
+# `sed s/.*bounds=.../` is greedy — .* eats through to the LAST bounds= in
+# the line (navigationBarBackground "[0,0][0,0]") and every tap landed at
+# 0,0, so onboarding was never skipped. Fix: FIRST isolate the single
+# target <node ...> opening tag with `grep -o '<node[^>]*...[^>]*>'`
+# (cannot cross `>`, so it cannot leak into another node), THEN parse
+# bounds= from that fragment only — the fragment holds exactly one bounds=.
+# All three tap helpers below use this pattern.
 dismiss_anr() {
-  line=$(grep 'text="Wait"' /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
-  if [ -z "$line" ]; then
+  node=$(grep -o '<node[^>]*text="Wait"[^>]*>' /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
+  if [ -z "$node" ]; then
     echo "ANR dialog shown but no Wait button found in dump; continuing"
     return 0
   fi
-  coords=$(printf '%s\n' "$line" | sed -n 's/.*text="Wait"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' || true)
+  coords=$(printf '%s\n' "$node" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' || true)
   if [ -z "$coords" ]; then
     echo "ANR dialog shown but Wait bounds unparsable; continuing"
     return 0
@@ -69,12 +78,12 @@ dismiss_anr() {
 # onboarding done and lands on Home. Bounds-parse mirrors dismiss_anr.
 tap_desc() {
   desc="$1"
-  line=$(grep "content-desc=\"$desc\"" /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
-  if [ -z "$line" ]; then
+  node=$(grep -o '<node[^>]*content-desc="'"$desc"'"[^>]*>' /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
+  if [ -z "$node" ]; then
     echo "No node with content-desc $desc found in dump; continuing"
     return 0
   fi
-  coords=$(printf '%s\n' "$line" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' || true)
+  coords=$(printf '%s\n' "$node" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' || true)
   if [ -z "$coords" ]; then
     echo "Node $desc bounds unparsable; continuing"
     return 0
@@ -91,9 +100,9 @@ tap_desc() {
 # first one present, preferring WHILE USING THE APP.
 dismiss_permission() {
   for label in "WHILE USING THE APP" "Allow" "ONLY THIS TIME"; do
-    line=$(grep "text=\"$label\"" /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
-    if [ -n "$line" ]; then
-      coords=$(printf '%s\n' "$line" | sed -n "s/.*text=\"$label\"[^>]*bounds=\"\\[\\([0-9]*\\),\\([0-9]*\\)\\]\\[\\([0-9]*\\),\\([0-9]*\\)\\].*/\\1 \\2 \\3 \\4/p" || true)
+    node=$(grep -o '<node[^>]*text="'"$label"'"[^>]*>' /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
+    if [ -n "$node" ]; then
+      coords=$(printf '%s\n' "$node" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' || true)
       if [ -n "$coords" ]; then
         x=$(printf '%s\n' "$coords" | awk '{ print int(($1 + $3) / 2) }')
         y=$(printf '%s\n' "$coords" | awk '{ print int(($2 + $4) / 2) }')
