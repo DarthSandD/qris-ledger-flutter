@@ -85,7 +85,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set -euo pipefail
+            # NOTE: the runner executes this with /usr/bin/sh (dash), which
+            # does NOT support `pipefail` — `set -euo pipefail` fails
+            # instantly with "Illegal option". Keep this POSIX-only.
+            set -eu
             ls -lh apk/app-release.apk
             adb install -r apk/app-release.apk
             adb shell am start -n com.darren.qrisledger/.MainActivity
