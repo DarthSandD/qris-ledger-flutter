@@ -1,0 +1,29 @@
+# QRIS Ledger — minimal local-dev Supabase config.
+# Local dev is OPTIONAL. Darren uses the hosted Supabase Dashboard
+# (supabase.com) for the real project. This file only pins ports for
+# `supabase start` / `supabase db push` if local dev is ever used.
+# Do NOT put real project URLs or keys in this file.
+
+# Top-level project_id is the real Supabase CLI format
+# (`supabase init` generates this file; this minimal version pins ports only).
+project_id = "qris-ledger"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+# Email auth is used by the Flutter app (sign up / sign in).
+enable_signup = true

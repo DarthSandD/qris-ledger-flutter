@@ -1,0 +1,474 @@
+/// App state + Hive persistence + Supabase sync orchestration.
+///
+/// Hive is the source of truth for the UI. Every Hive write marks the row
+/// dirty with `updated_at = now`. Sync (when configured + authed + online)
+/// pushes dirty rows and pulls remote rows newer than `last_sync`,
+/// last-write-wins by `updated_at`. All Supabase calls go through
+/// [SupabaseService]; this file never touches Supabase directly except via
+/// that service.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+import 'native.dart';
+import 'qris_parser.dart';
+import 'services/supabase_service.dart';
+
+class AppState extends ChangeNotifier {
+  AppState._();
+  static final AppState instance = AppState._();
+
+  late Box _txBox;
+  late Box _salaryBox;
+  late Box _strictBox;
+  late Box _logBox;
+  late Box _metaBox;
+  late SharedPreferences _prefs;
+  final _secure = const FlutterSecureStorage();
+
+  bool _ready = false;
+  bool get ready => _ready;
+
+  List<Transaction> transactions = [];
+  SalaryConfig salary = SalaryConfig.defaults();
+  Map<String, dynamic> strictCfg = sanitizeStrict(null);
+  int unlockedUntilMs = 0;
+  List<StrictLog> strictLogs = [];
+  bool amountsHidden = false;
+  bool pinSet = false;
+  String deviceId = '';
+  SyncStatus syncStatus = SyncStatus.localOnly;
+  int lastSyncMs = 0;
+
+  // ------------------------------------------------------------ lifecycle
+
+  Future<void> init() async {
+    await Hive.initFlutter();
+    _txBox = await Hive.openBox('transactions');
+    _salaryBox = await Hive.openBox('salary');
+    _strictBox = await Hive.openBox('strict');
+    _logBox = await Hive.openBox('strictLogs');
+    _metaBox = await Hive.openBox('meta');
+    _prefs = await SharedPreferences.getInstance();
+
+    deviceId = (_metaBox.get('deviceId') as String?) ?? '';
+    if (deviceId.isEmpty) {
+      deviceId =
+          'dev_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(1 << 32)}';
+      await _metaBox.put('deviceId', deviceId);
+    }
+    lastSyncMs = (_metaBox.get('lastSyncMs') as int?) ?? 0;
+
+    _reloadFromHive();
+    amountsHidden = _prefs.getBool('hideAmounts') ?? false;
+    pinSet = (await _secure.read(key: 'qris_pin_hash')) != null;
+    unlockedUntilMs = (_strictBox.get('unlockedUntil') as int?) ?? 0;
+
+    _ready = true;
+    notifyListeners();
+    await refreshSyncStatus();
+    await _pushStrictStateToNative();
+  }
+
+  void _reloadFromHive() {
+    transactions = _txBox.values
+        .whereType<Map>()
+        .map((m) => Transaction.fromMap(
+            Map<String, dynamic>.from(m)))
+        .toList()
+      ..sort((a, b) => b.ts.compareTo(a.ts));
+    final salaryMap = _salaryBox.get('config');
+    if (salaryMap is Map) {
+      salary = SalaryConfig.fromMap(Map<String, dynamic>.from(salaryMap));
+    }
+    final strictMap = _strictBox.get('config');
+    if (strictMap is Map) {
+      strictCfg = sanitizeStrict(Map<String, dynamic>.from(strictMap));
+    }
+    strictLogs = _logBox.values
+        .whereType<Map>()
+        .map((m) => StrictLog.fromMap(Map<String, dynamic>.from(m)))
+        .toList()
+      ..sort((a, b) => b.ts.compareTo(a.ts));
+  }
+
+  Future<void> _persistTx(Transaction tx) async {
+    await _txBox.put(tx.id, tx.toMap());
+  }
+
+  // ------------------------------------------------------------ derived
+
+  List<BucketStatus> bucketStatuses([DateTime? now]) =>
+      calcBucketStatus(
+        salary.salary,
+        salary.splits.map((k, v) => MapEntry(k, v.toDouble())),
+        transactions.map((t) => t.toTxMap()).toList(),
+        now ?? DateTime.now(),
+      );
+
+  StrictLockResult strictLock([DateTime? now]) {
+    final n = now ?? DateTime.now();
+    return isStrictLocked(
+      bucketStatuses(n),
+      strictCfg,
+      unlockedUntilMs,
+      n.millisecondsSinceEpoch,
+    );
+  }
+
+  bool get strictLockedNow => strictLock().locked;
+
+  int get monthPaidTotal {
+    final now = DateTime.now();
+    return transactions
+        .where((t) =>
+            t.status == 'Paid' &&
+            DateTime.fromMillisecondsSinceEpoch(t.ts).year == now.year &&
+            DateTime.fromMillisecondsSinceEpoch(t.ts).month == now.month)
+        .fold(0, (a, t) => a + t.amount);
+  }
+
+  int get todayPaidTotal {
+    final now = DateTime.now();
+    return transactions.where((t) {
+      if (t.status != 'Paid') return false;
+      final d = DateTime.fromMillisecondsSinceEpoch(t.ts);
+      return d.year == now.year && d.month == now.month && d.day == now.day;
+    }).fold(0, (a, t) => a + t.amount);
+  }
+
+  // ------------------------------------------------------------ mutations
+
+  Future<void> addTransaction(Transaction tx) async {
+    final stamped = tx.copyWith(
+      deviceId: deviceId,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+      dirty: true,
+    );
+    await _persistTx(stamped);
+    _reloadFromHive();
+    notifyListeners();
+    await _pushStrictStateToNative();
+    unawaited(sync());
+  }
+
+  Future<void> updateTransaction(Transaction tx) async {
+    final stamped = tx.copyWith(
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+      dirty: true,
+    );
+    await _persistTx(stamped);
+    _reloadFromHive();
+    notifyListeners();
+    await _pushStrictStateToNative();
+    unawaited(sync());
+  }
+
+  Future<void> deleteTransaction(String id) async {
+    await _txBox.delete(id);
+    _reloadFromHive();
+    notifyListeners();
+    await _pushStrictStateToNative();
+    unawaited(sync());
+  }
+
+  Future<void> saveSalary(SalaryConfig cfg) async {
+    salary = cfg;
+    await _salaryBox.put('config', cfg.toMap());
+    await _metaBox.put('salaryDirty', true);
+    await _metaBox.put(
+        'salaryUpdatedAt', DateTime.now().millisecondsSinceEpoch);
+    notifyListeners();
+    await _pushStrictStateToNative();
+    unawaited(sync());
+  }
+
+  Future<void> saveStrictCfg(Map<String, dynamic> cfg) async {
+    strictCfg = sanitizeStrict(cfg);
+    await _strictBox.put('config', strictCfg);
+    notifyListeners();
+    await _pushStrictStateToNative();
+    unawaited(sync());
+  }
+
+  Future<void> setUnlockedUntil(int ms) async {
+    unlockedUntilMs = ms;
+    await _strictBox.put('unlockedUntil', ms);
+    notifyListeners();
+    await _pushStrictStateToNative();
+  }
+
+  Future<void> addStrictLog(StrictLog log) async {
+    strictLogs = [log, ...strictLogs].take(50).toList();
+    await _logBox.clear();
+    for (var i = 0; i < strictLogs.length; i++) {
+      await _logBox.put(i, strictLogs[i].toMap());
+    }
+    await _metaBox.put('strictLogsDirty', true);
+    notifyListeners();
+    unawaited(sync());
+  }
+
+  Future<void> toggleHideAmounts() async {
+    amountsHidden = !amountsHidden;
+    await _prefs.setBool('hideAmounts', amountsHidden);
+    notifyListeners();
+  }
+
+  String displayAmt(num n) =>
+      amountsHidden ? 'Rp ••••••' : formatIdr(n);
+
+  // ------------------------------------------------------------ PIN
+
+  Future<void> setPin(String pin) async {
+    final hash = sha256.convert(pin.codeUnits).toString();
+    await _secure.write(key: 'qris_pin_hash', value: hash);
+    pinSet = true;
+    notifyListeners();
+  }
+
+  Future<void> removePin() async {
+    await _secure.delete(key: 'qris_pin_hash');
+    pinSet = false;
+    notifyListeners();
+  }
+
+  Future<bool> verifyPin(String pin) async {
+    final stored = await _secure.read(key: 'qris_pin_hash');
+    if (stored == null) return false;
+    return sha256.convert(pin.codeUnits).toString() == stored;
+  }
+
+  // ------------------------------------------------------------ export/import
+
+  String exportCsv() {
+    final buf = StringBuffer('id,ts,merchant,city,nmid,mcc,amount,category,wallet,note,status\n');
+    String esc(String s) =>
+        '"${s.replaceAll('"', '""')}"';
+    for (final t in transactions) {
+      buf.writeln([
+        esc(t.id),
+        t.ts,
+        esc(t.merchant),
+        esc(t.city),
+        esc(t.nmid),
+        esc(t.mcc),
+        t.amount,
+        esc(t.category),
+        esc(t.wallet),
+        esc(t.note),
+        esc(t.status),
+      ].join(','));
+    }
+    return buf.toString();
+  }
+
+  String exportJson() {
+    final data = {
+      'txs': transactions.map((t) => t.toMap()).toList(),
+      'salary': salary.toMap(),
+      'strict': strictCfg,
+    };
+    return jsonEncode(data);
+  }
+
+  /// Import JSON backup. Returns a human-readable result message.
+  /// Throws [ArgumentError] if any entry smuggles a raw QRIS payload.
+  Future<String> importJson(String text) async {
+    final decoded = jsonDecode(text);
+    if (decoded is! Map) throw ArgumentError('Format tidak valid');
+    final txsRaw = decoded['txs'];
+    if (txsRaw is! List) throw ArgumentError('Format tidak valid');
+    final cleaned = <Transaction>[];
+    for (final raw in txsRaw) {
+      if (raw is! Map) continue;
+      final m = Map<String, dynamic>.from(raw);
+      SupabaseService.assertNoRawPayload(m);
+      final tx = Transaction.fromMap(m);
+      if (tx.id.isEmpty) continue;
+      cleaned.add(tx);
+    }
+    await _txBox.clear();
+    for (final tx in cleaned) {
+      await _persistTx(tx.copyWith(dirty: true,
+          updatedAt: DateTime.now().millisecondsSinceEpoch));
+    }
+    if (decoded['salary'] is Map) {
+      final norm = normalizeSalaryConfig(
+          Map<String, dynamic>.from(decoded['salary'] as Map));
+      if (norm['valid'] == true) {
+        salary = SalaryConfig.fromMap(
+            Map<String, dynamic>.from(decoded['salary'] as Map));
+        await _salaryBox.put('config', salary.toMap());
+      }
+    }
+    if (decoded['strict'] is Map) {
+      strictCfg =
+          sanitizeStrict(Map<String, dynamic>.from(decoded['strict'] as Map));
+      await _strictBox.put('config', strictCfg);
+    }
+    _reloadFromHive();
+    notifyListeners();
+    await _pushStrictStateToNative();
+    unawaited(sync());
+    return 'Backup diimpor: ${cleaned.length} transaksi.';
+  }
+
+  Future<void> clearAll() async {
+    await _txBox.clear();
+    await _salaryBox.clear();
+    await _strictBox.clear();
+    await _logBox.clear();
+    await _metaBox.clear();
+    await removePin();
+    salary = SalaryConfig.defaults();
+    strictCfg = sanitizeStrict(null);
+    unlockedUntilMs = 0;
+    transactions = [];
+    strictLogs = [];
+    deviceId =
+        'dev_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(1 << 32)}';
+    await _metaBox.put('deviceId', deviceId);
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------ sync
+
+  Future<void> refreshSyncStatus() async {
+    final svc = SupabaseService.instance;
+    if (!svc.isConfigured) {
+      syncStatus = SyncStatus.localOnly;
+    } else if (!svc.isAuthed) {
+      syncStatus = SyncStatus.offline;
+    } else if (!await svc.isOnline) {
+      syncStatus = SyncStatus.offline;
+    } else if (transactions.any((t) => t.dirty) ||
+        (_metaBox.get('salaryDirty') == true) ||
+        (_metaBox.get('strictLogsDirty') == true)) {
+      syncStatus = SyncStatus.pending;
+    } else {
+      syncStatus = SyncStatus.synced;
+    }
+    notifyListeners();
+  }
+
+  /// Full sync: push dirty, pull newer, last-write-wins by updated_at.
+  /// Safe to call any time; no-op when local-only / signed-out / offline.
+  /// NOTE: deletions are local-only in this version (no tombstones yet) —
+  /// a deleted row is not removed from Supabase.
+  Future<void> sync() async {
+    final svc = SupabaseService.instance;
+    if (svc.isLocalOnly || !svc.isAuthed) {
+      await refreshSyncStatus();
+      return;
+    }
+    if (!await svc.isOnline) {
+      await refreshSyncStatus();
+      return;
+    }
+    try {
+      // Push dirty transactions.
+      final dirty = transactions.where((t) => t.dirty).toList();
+      if (dirty.isNotEmpty) {
+        await svc.pushTransactions(dirty);
+        for (final tx in dirty) {
+          await _persistTx(tx.copyWith(dirty: false));
+        }
+      }
+      // Push salary if dirty.
+      if (_metaBox.get('salaryDirty') == true) {
+        await svc.pushSalary(salary);
+        await _metaBox.put('salaryDirty', false);
+      }
+      // Push strict logs if dirty (append-only; push all, server dedupes by id? logs have no id — push then clear flag).
+      if (_metaBox.get('strictLogsDirty') == true) {
+        // Only push logs newer than last sync to avoid duplicates.
+        final fresh =
+            strictLogs.where((l) => l.ts > lastSyncMs).toList();
+        if (fresh.isNotEmpty) await svc.pushStrictLogs(fresh);
+        await _metaBox.put('strictLogsDirty', false);
+      }
+      // Pull newer transactions.
+      final remote = await svc.pullTransactions(lastSyncMs);
+      for (final r in remote) {
+        final local = transactions.where((t) => t.id == r.id).toList();
+        if (local.isEmpty) {
+          await _persistTx(r.copyWith(dirty: false));
+        } else if (SupabaseService.remoteWins(
+            local.first.updatedAt, r.updatedAt)) {
+          await _persistTx(r.copyWith(dirty: false));
+        }
+        // Else: local is newer — it was already pushed above.
+      }
+      // Pull salary.
+      final remoteSalary = await svc.pullSalary(lastSyncMs);
+      if (remoteSalary != null) {
+        final localUpdatedAt =
+            (_metaBox.get('salaryUpdatedAt') as int?) ?? 0;
+        // Salary rows carry updated_at inside toSupabaseRow at push time;
+        // compare against our stored marker.
+        if (remoteSalary.toMap().isNotEmpty &&
+            _salaryRemoteIsNewer(localUpdatedAt)) {
+          salary = remoteSalary;
+          await _salaryBox.put('config', salary.toMap());
+        }
+      }
+      lastSyncMs = DateTime.now().millisecondsSinceEpoch;
+      await _metaBox.put('lastSyncMs', lastSyncMs);
+      _reloadFromHive();
+      await refreshSyncStatus();
+      notifyListeners();
+    } catch (_) {
+      await refreshSyncStatus();
+    }
+  }
+
+  // Salary pull has no per-row updated_at exposed by the model; treat any
+  // remotely returned row as newer only when local salary was NOT just
+  // pushed in this same sync (flag cleared above means push happened, so a
+  // pull in the same run would echo our own row). We therefore only apply
+  // the remote salary when the local dirty flag was already clear at pull
+  // time — approximated here by checking the flag is false now AND the
+  // local marker predates lastSync.
+  bool _salaryRemoteIsNewer(int localUpdatedAt) {
+    if (_metaBox.get('salaryDirty') == true) return false;
+    return localUpdatedAt <= lastSyncMs;
+  }
+
+  void subscribeRealtime() {
+    SupabaseService.instance.subscribe(
+      onTransactions: () => unawaited(sync()),
+      onSalary: () => unawaited(sync()),
+      onStrictLogs: () => unawaited(sync()),
+    );
+  }
+
+  // ------------------------------------------------------------ native
+
+  Future<void> _pushStrictStateToNative() async {
+    final lock = strictLock();
+    await NativeBridge.updateStrictState(
+      enabled: strictCfg['enabled'] == true,
+      overBuckets: lock.overBuckets
+          .map((s) => {'bucket': s.bucket, 'overAmount': s.over})
+          .toList(),
+      unlockedUntil: unlockedUntilMs,
+    );
+    if (strictCfg['enabled'] == true) {
+      await NativeBridge.startStrictService();
+    } else {
+      await NativeBridge.stopStrictService();
+    }
+  }
+
+  Future<void> pushStrictStateToNative() => _pushStrictStateToNative();
+}

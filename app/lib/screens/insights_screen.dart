@@ -1,0 +1,273 @@
+/// Insights: category pie, 7-day bars, per-wallet bars, factual summary.
+library;
+
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+
+import '../qris_parser.dart';
+import '../store.dart';
+import '../theme.dart';
+
+class InsightsScreen extends StatelessWidget {
+  const InsightsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppState.instance;
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final paid =
+            state.transactions.where((t) => t.status == 'Paid').toList();
+        final total = paid.fold(0, (a, t) => a + t.amount);
+
+        final byCat = <String, int>{};
+        for (final c in cats) {
+          byCat[c] = 0;
+        }
+        for (final t in paid) {
+          byCat[t.category] = (byCat[t.category] ?? 0) + t.amount;
+        }
+        final catEntries =
+            byCat.entries.where((e) => e.value > 0).toList()
+              ..sort((a, b) => b.value.compareTo(a.value));
+
+        final now = DateTime.now();
+        final last7 = List.generate(7, (i) {
+          final d = DateTime(now.year, now.month, now.day)
+              .subtract(Duration(days: 6 - i));
+          final sum = paid.where((t) {
+            final td = DateTime.fromMillisecondsSinceEpoch(t.ts);
+            return td.year == d.year &&
+                td.month == d.month &&
+                td.day == d.day;
+          }).fold(0, (a, t) => a + t.amount);
+          return {'day': d, 'sum': sum};
+        });
+
+        final byWallet = <String, int>{};
+        for (final t in paid) {
+          byWallet[t.wallet] = (byWallet[t.wallet] ?? 0) + t.amount;
+        }
+        final walletEntries = byWallet.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+
+        Color catColor(String c) => AppColors.categoryColor(c, cats);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Total lunas: ${state.displayAmt(total)} '
+                'dari ${paid.length} transaksi.',
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                kindToneFooter(),
+                style:
+                    const TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              const Text('Per kategori',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              if (catEntries.isEmpty)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Belum ada transaksi lunas bulan ini.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                  ),
+                )
+              else
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 210,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              PieChart(
+                                PieChartData(
+                                  centerSpaceRadius: 62,
+                                  sectionsSpace: 3,
+                                  sections: [
+                                    for (final e in catEntries)
+                                      PieChartSectionData(
+                                        value: e.value.toDouble(),
+                                        title:
+                                            '${(e.value / (total == 0 ? 1 : total) * 100).round()}%',
+                                        color: catColor(e.key),
+                                        radius: 34,
+                                        titleStyle: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    'Total',
+                                    style: TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    state.displayAmt(total),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 18,
+                                      letterSpacing: -0.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        for (var i = 0; i < catEntries.length; i++)
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: catColor(catEntries[i].key),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                    child: Text(catEntries[i].key)),
+                                Text(state.displayAmt(catEntries[i].value),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              const Text('7 hari terakhir',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    height: 180,
+                    child: BarChart(
+                      BarChartData(
+                        barGroups: [
+                          for (var i = 0; i < last7.length; i++)
+                            BarChartGroupData(
+                              x: i,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: (last7[i]['sum'] as int).toDouble(),
+                                  color: AppColors.violet,
+                                  width: 20,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                        titlesData: FlTitlesData(
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              getTitlesWidget: (v, _) {
+                                final d = last7[v.toInt()]['day']
+                                    as DateTime;
+                                return Text('${d.day}/${d.month}',
+                                    style: const TextStyle(fontSize: 10));
+                              },
+                            ),
+                          ),
+                          leftTitles: const AxisTitles(
+                              sideTitles:
+                                  SideTitles(showTitles: false)),
+                          topTitles: const AxisTitles(
+                              sideTitles:
+                                  SideTitles(showTitles: false)),
+                          rightTitles: const AxisTitles(
+                              sideTitles:
+                                  SideTitles(showTitles: false)),
+                        ),
+                        gridData: const FlGridData(show: false),
+                        borderData: FlBorderData(show: false),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('Per dompet / bank',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              if (walletEntries.isEmpty)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Belum ada transaksi lunas.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                  ),
+                )
+              else
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        for (final e in walletEntries)
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(e.key)),
+                                Text(state.displayAmt(e.value),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

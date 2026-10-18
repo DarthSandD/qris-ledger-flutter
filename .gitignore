@@ -1,0 +1,42 @@
+# QRIS Ledger — never commit secrets, keystores, or build outputs.
+# No real .env, no real keys, no keystore, no APK/AAB in this repo.
+
+# Secrets / credentials
+.env
+.env.local
+*.env
+*.keystore
+*.jks
+*.key
+*.pem
+local.properties
+key.properties
+
+# Build outputs
+*.apk
+*.aab
+*.ipa
+*.dex
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/android/app/build/
+app/android/.gradle/
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/flutter_export_environment.sh
+
+# Dart / Flutter generated
+# NOTE: app/pubspec.lock is intentionally COMMITTED (apps should pin deps
+# for reproducible CI builds).
+.dart_tool/
+.packages
+**/GeneratedPluginRegistrant.java
+**/GeneratedPluginRegistrant.*
+
+# Logs / temp / local verification
+*.log
+/tmp/
+_verify/
+build/

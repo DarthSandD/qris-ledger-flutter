@@ -1,0 +1,472 @@
+/// QRIS Ledger v2.0.1 — native Flutter, no WebView.
+///
+/// Local-first: Hive is the source of truth. Supabase (when configured via
+/// --dart-define) adds per-user auth + sync + realtime; without it the app
+/// runs fully offline in local-only mode.
+///
+/// Navigation: floating glass capsule + center Scan FAB (Midnight Ledger).
+library;
+
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+
+import 'screens/auth_gate.dart';
+import 'screens/gaji_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/insights_screen.dart';
+import 'screens/ledger_screen.dart';
+import 'screens/scan_screen.dart';
+import 'screens/settings_screen.dart';
+import 'services/supabase_service.dart';
+import 'store.dart';
+import 'theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Show a loading shell FIRST so the engine always draws a first frame,
+  // even if init below throws or hangs. Never leave the user on black.
+  runApp(const BootstrapApp());
+}
+
+/// Loading shell: inits async, then swaps to the real app (or an error
+/// screen with the exception + Retry). No init work happens before the
+/// first frame.
+class BootstrapApp extends StatefulWidget {
+  const BootstrapApp({super.key});
+
+  @override
+  State<BootstrapApp> createState() => _BootstrapAppState();
+}
+
+class _BootstrapAppState extends State<BootstrapApp> {
+  bool _ready = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    setState(() {
+      _error = null;
+    });
+    try {
+      await SupabaseService.instance
+          .init()
+          .timeout(const Duration(seconds: 10));
+      await AppState.instance.init().timeout(const Duration(seconds: 20));
+      if (mounted) setState(() => _ready = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) {
+      return MaterialApp(
+        title: 'QRIS Ledger',
+        theme: appTheme,
+        home: _InitErrorScreen(error: _error!, onRetry: _init),
+      );
+    }
+    if (!_ready) {
+      return MaterialApp(
+        title: 'QRIS Ledger',
+        theme: appTheme,
+        home: const _LoadingScreen(),
+      );
+    }
+    return const QrisLedgerApp();
+  }
+}
+
+/// First-frame loading screen (light paper, NOT black).
+class _LoadingScreen extends StatelessWidget {
+  const _LoadingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: AppColors.paper,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('QRIS Ledger',
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink)),
+            SizedBox(height: 16),
+            CircularProgressIndicator(color: AppColors.primary),
+            SizedBox(height: 12),
+            Text('Memuat…', style: TextStyle(color: AppColors.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Init-failure screen: shows the real exception + Retry. Never black.
+class _InitErrorScreen extends StatelessWidget {
+  const _InitErrorScreen({required this.error, required this.onRetry});
+  final String error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      appBar: AppBar(title: const Text('QRIS Ledger')),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Aplikasi gagal memuat',
+                style: TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(error, style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 24),
+            FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class QrisLedgerApp extends StatefulWidget {
+  const QrisLedgerApp({super.key});
+
+  @override
+  State<QrisLedgerApp> createState() => _QrisLedgerAppState();
+}
+
+class _QrisLedgerAppState extends State<QrisLedgerApp> {
+  bool _authed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final svc = SupabaseService.instance;
+    // Local-only mode: no auth gate at all.
+    _authed = !svc.isConfigured || svc.isAuthed;
+    if (svc.isAuthed) {
+      AppState.instance.subscribeRealtime();
+    }
+    svc.authStateChanges.listen((data) {
+      final session = data.session;
+      final nowAuthed = !svc.isConfigured || session != null;
+      if (nowAuthed != _authed && mounted) {
+        setState(() => _authed = nowAuthed);
+      }
+      if (session != null) {
+        AppState.instance.subscribeRealtime();
+        AppState.instance.sync();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_authed) {
+      return MaterialApp(
+        title: 'QRIS Ledger',
+        theme: appTheme,
+        home: AuthGate(onDone: () => setState(() => _authed = true)),
+      );
+    }
+    return MaterialApp(
+      title: 'QRIS Ledger',
+      theme: appTheme,
+      home: const HomeShell(),
+    );
+  }
+}
+
+/// Tab mapping: 0 Home, 1 Ledger, 2 Scan (center FAB), 3 Insights, 4 Gaji.
+/// Settings opens as a full route from the top-right button.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
+  int _tab = 0;
+  double _fabScale = 1.0;
+
+  String _syncText() {
+    switch (AppState.instance.syncStatus) {
+      case SyncStatus.synced:
+        return 'Synced';
+      case SyncStatus.pending:
+        return 'Pending';
+      case SyncStatus.offline:
+        return 'Offline';
+      case SyncStatus.localOnly:
+        return 'Local-only';
+    }
+  }
+
+  void _select(int tab) {
+    if (tab == 2) {
+      // Springy pop on the Scan FAB.
+      setState(() => _fabScale = 0.85);
+      Future.delayed(const Duration(milliseconds: 90), () {
+        if (mounted) setState(() => _fabScale = 1.0);
+      });
+    }
+    setState(() => _tab = tab);
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppState.instance;
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        return Scaffold(
+          extendBody: true,
+          appBar: AppBar(
+            title: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppColors.ink, AppColors.violet],
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    'Q',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Text('QRIS Ledger'),
+              ],
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.teal.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: AppColors.teal,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _syncText(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.tealDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Settings',
+                onPressed: _openSettings,
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ],
+          ),
+          body: Stack(
+            children: [
+              Column(
+                children: [
+                  if (!SupabaseService.instance.isConfigured)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: AppColors.amber.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'Local-only — connect Supabase to sync across devices',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.amberDark,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: IndexedStack(
+                      index: _tab,
+                      children: [
+                        HomeScreen(onGoTab: (t) => _select(t)),
+                        const LedgerScreen(),
+                        const ScanScreen(),
+                        const InsightsScreen(),
+                        const GajiScreen(),
+                      ],
+                    ),
+                  ),
+                  // Spacer so content never hides behind the floating nav.
+                  const SizedBox(height: 96),
+                ],
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 16 + MediaQuery.of(context).padding.bottom,
+                child: _GlassCapsuleNav(
+                  selected: _tab,
+                  fabScale: _fabScale,
+                  onSelect: _select,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Floating glass capsule bottom nav with a center Scan FAB.
+class _GlassCapsuleNav extends StatelessWidget {
+  const _GlassCapsuleNav({
+    required this.selected,
+    required this.fabScale,
+    required this.onSelect,
+  });
+  final int selected;
+  final double fabScale;
+  final void Function(int) onSelect;
+
+  Widget _item(int index, IconData icon, String label) {
+    final active = selected == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => onSelect(index),
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: AppMotion.medium,
+          curve: AppMotion.easeOut,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.ink.withValues(alpha: 0.08)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 24,
+                color: active ? AppColors.ink : AppColors.muted,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  color: active ? AppColors.ink : AppColors.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          height: 72,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: AppColors.glassBorder, width: 1),
+            boxShadow: AppShadows.nav,
+          ),
+          child: Row(
+            children: [
+              _item(0, Icons.home_rounded, 'Home'),
+              _item(1, Icons.receipt_long_rounded, 'Ledger'),
+              // Center Scan FAB.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: AnimatedScale(
+                  scale: fabScale,
+                  duration: const Duration(milliseconds: 140),
+                  curve: AppMotion.spring,
+                  child: GestureDetector(
+                    onTap: () => onSelect(2),
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                        boxShadow: AppShadows.fab,
+                      ),
+                      child: const Icon(
+                        Icons.qr_code_scanner_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              _item(3, Icons.pie_chart_rounded, 'Insights'),
+              _item(4, Icons.account_balance_wallet_rounded, 'Gaji'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
