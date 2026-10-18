@@ -9,7 +9,9 @@
 # (`sh .github/workflows/smoke-test.sh`) keeps the loop in a single shell.
 #
 # What it checks: installs the APK the build job produced, launches the app,
-# polls the UI dump until Home renders ("QRIS Ledger" + "Scan QRIS") or the
+# polls the UI dump until Home renders ("Saku" + "Riwayat" — the bottom-nav
+# label is Home-shell-only; onboarding page 1 also contains "Saku" +
+# "Scan QRIS", so those two alone would false-positive on onboarding)
 # fatal init-error screen appears ("Aplikasi gagal memuat"). Exits non-zero
 # unless Home renders — this is the gate that stops untested APKs reaching
 # Darren (the 2026-10-18 Pigeon-JNI / R8 crash was invisible to widget tests
@@ -61,6 +63,28 @@ dismiss_anr() {
   adb shell input tap "$x" "$y" || true
 }
 
+# Tap a node by its content-desc (Flutter semantics expose Text widgets as
+# content-desc in the UI dump). Used to skip first-run onboarding: Saku
+# v2.1.0 shows onboarding before Home, and its "Lewati" (skip) button marks
+# onboarding done and lands on Home. Bounds-parse mirrors dismiss_anr.
+tap_desc() {
+  desc="$1"
+  line=$(grep "content-desc=\"$desc\"" /tmp/window_dump.xml 2>/dev/null | head -n 1 || true)
+  if [ -z "$line" ]; then
+    echo "No node with content-desc $desc found in dump; continuing"
+    return 0
+  fi
+  coords=$(printf '%s\n' "$line" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p' || true)
+  if [ -z "$coords" ]; then
+    echo "Node $desc bounds unparsable; continuing"
+    return 0
+  fi
+  x=$(printf '%s\n' "$coords" | awk '{ print int(($1 + $3) / 2) }')
+  y=$(printf '%s\n' "$coords" | awk '{ print int(($2 + $4) / 2) }')
+  echo "Tapping $desc at $x,$y"
+  adb shell input tap "$x" "$y" || true
+}
+
 # Belt-and-braces fallback: if the permission dialog still appears (grant
 # failed, permission revoked, OEM variant), tap its Allow button.
 # Buttons are "WHILE USING THE APP" / "ONLY THIS TIME" / "DENY" — tap the
@@ -104,7 +128,10 @@ while [ "$i" -le 36 ]; do
     elif grep -q "take pictures and record video" /tmp/window_dump.xml; then
       echo "attempt $i: CAMERA permission dialog shown — tapping Allow and continuing"
       dismiss_permission
-    elif grep -q "QRIS Ledger" /tmp/window_dump.xml && grep -q "Scan QRIS" /tmp/window_dump.xml; then
+    elif grep -q 'content-desc="Lewati"' /tmp/window_dump.xml; then
+      echo "attempt $i: onboarding shown — tapping Lewati (skip) and continuing"
+      tap_desc "Lewati"
+    elif grep -q "Saku" /tmp/window_dump.xml && grep -q "Riwayat" /tmp/window_dump.xml; then
       echo "PASS: Home rendered"
       exit 0
     fi
