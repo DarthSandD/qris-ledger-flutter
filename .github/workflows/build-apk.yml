@@ -45,7 +45,10 @@ jobs:
 
       - name: Build release APK
         working-directory: app
-        run: flutter build apk --release
+        # --verbose: the previous run failed opaquely ("Gradle build failed to
+        # produce an .apk file", no Gradle error in the log). Verbose streams
+        # the full Gradle output so the real error is visible if it fails again.
+        run: flutter build apk --release --verbose
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
