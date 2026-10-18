@@ -10,6 +10,8 @@ library;
 
 // ignore_for_file: constant_identifier_names, prefer_interpolation_to_compose_strings
 
+import 'format/rupiah.dart';
+
 // ---------------------------------------------------------------- constants
 
 const List<String> cats = [
@@ -85,19 +87,13 @@ const List<String> unlockReasons = [
 // ---------------------------------------------------------------- formatting
 
 /// IDR with dot thousands grouping, e.g. `Rp 84.000`.
+/// Grouping lives in [formatRupiah] (`format/rupiah.dart`) — this only
+/// adds the prefix / sign, so there is exactly one grouping logic.
 /// NBSP is intentionally NOT used here: the unlock sentence is compared after
 /// NBSP-normalisation, and plain spaces keep typed input matching.
 String formatIdr(num value) {
   final negative = value < 0;
-  final digits = value.abs().round().toString();
-  final parts = <String>[];
-  var rest = digits;
-  while (rest.length > 3) {
-    parts.insert(0, rest.substring(rest.length - 3));
-    rest = rest.substring(0, rest.length - 3);
-  }
-  parts.insert(0, rest);
-  return '${negative ? '-Rp ' : 'Rp '}${parts.join('.')}';
+  return '${negative ? '-Rp ' : 'Rp '}${formatRupiah(value.abs().round())}';
 }
 
 /// Backwards-compatible alias (JS `fmt`).

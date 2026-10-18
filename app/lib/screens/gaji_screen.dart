@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../coach.dart';
+import '../format/rupiah.dart';
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
@@ -51,7 +52,7 @@ class _GajiScreenState extends State<GajiScreen> {
     super.initState();
     final s = AppState.instance.salary;
     _salaryCtrl =
-        TextEditingController(text: s.salary > 0 ? s.salary.toInt().toString() : '');
+        TextEditingController(text: s.salary > 0 ? formatRupiah(s.salary.toInt()) : '');
     _paydayCtrl = TextEditingController(text: s.payday.toString());
     _needsCtrl =
         TextEditingController(text: (s.splits['Needs'] ?? 50).toString());
@@ -61,9 +62,9 @@ class _GajiScreenState extends State<GajiScreen> {
         TextEditingController(text: (s.splits['Savings'] ?? 20).toString());
     _goalNameCtrl = TextEditingController(text: s.goalName);
     _goalTargetCtrl = TextEditingController(
-        text: s.goalTarget > 0 ? s.goalTarget.toInt().toString() : '');
+        text: s.goalTarget > 0 ? formatRupiah(s.goalTarget.toInt()) : '');
     _goalSavedCtrl = TextEditingController(
-        text: s.goalSaved > 0 ? s.goalSaved.toInt().toString() : '');
+        text: s.goalSaved > 0 ? formatRupiah(s.goalSaved.toInt()) : '');
     _goalDeadlineCtrl = TextEditingController(text: s.goalDeadline);
   }
 
@@ -104,7 +105,7 @@ class _GajiScreenState extends State<GajiScreen> {
       return;
     }
     final cfg = SalaryConfig(
-      salary: double.tryParse(_salaryCtrl.text) ?? 0,
+      salary: parseRupiah(_salaryCtrl.text).toDouble(),
       payday: int.tryParse(_paydayCtrl.text) ?? 1,
       splits: {
         'Needs': v.splits['Needs']!.toInt(),
@@ -112,8 +113,8 @@ class _GajiScreenState extends State<GajiScreen> {
         'Savings': v.splits['Savings']!.toInt(),
       },
       goalName: _goalNameCtrl.text,
-      goalTarget: double.tryParse(_goalTargetCtrl.text) ?? 0,
-      goalSaved: double.tryParse(_goalSavedCtrl.text) ?? 0,
+      goalTarget: parseRupiah(_goalTargetCtrl.text).toDouble(),
+      goalSaved: parseRupiah(_goalSavedCtrl.text).toDouble(),
       goalDeadline: _goalDeadlineCtrl.text,
     );
     await state.saveSalary(cfg);
@@ -134,13 +135,13 @@ class _GajiScreenState extends State<GajiScreen> {
       builder: (context, _) {
         final splits = _currentSplits();
         final v = validateSplit(splits);
-        final salary = double.tryParse(_salaryCtrl.text) ?? 0;
+        final salary = parseRupiah(_salaryCtrl.text).toDouble();
         final statuses = state.bucketStatuses();
         final ranked = rankOverBuckets(statuses);
         final goalDeadline = _goalDeadlineCtrl.text;
         final needMonthly = requiredMonthly(
-          double.tryParse(_goalTargetCtrl.text) ?? 0,
-          double.tryParse(_goalSavedCtrl.text) ?? 0,
+          parseRupiah(_goalTargetCtrl.text).toDouble(),
+          parseRupiah(_goalSavedCtrl.text).toDouble(),
           goalDeadline.isEmpty ? null : goalDeadline,
         );
         return CoachTrigger(
@@ -181,7 +182,8 @@ class _GajiScreenState extends State<GajiScreen> {
                       const SizedBox(height: 8),
                       TextField(
                         controller: _salaryCtrl,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: const [ThousandSeparatorInputFormatter()],
                         decoration: const InputDecoration(
                             labelText: 'Gaji bersih per bulan (Rp)'),
                         onChanged: (_) => setState(() {}),
@@ -308,7 +310,8 @@ class _GajiScreenState extends State<GajiScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _goalTargetCtrl,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: const [ThousandSeparatorInputFormatter()],
                         decoration: const InputDecoration(
                             labelText: 'Target (Rp)'),
                         onChanged: (_) => setState(() {}),
@@ -316,7 +319,8 @@ class _GajiScreenState extends State<GajiScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _goalSavedCtrl,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: const [ThousandSeparatorInputFormatter()],
                         decoration: const InputDecoration(
                             labelText: 'Sudah terkumpul (Rp)'),
                         onChanged: (_) => setState(() {}),
