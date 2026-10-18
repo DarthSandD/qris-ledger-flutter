@@ -1,10 +1,11 @@
-/// QRIS Ledger v2.0.1 — native Flutter, no WebView.
+/// Saku v2.1.0 — native Flutter, no WebView.
 ///
 /// Local-first: Hive is the source of truth. Supabase (when configured via
 /// --dart-define) adds per-user auth + sync + realtime; without it the app
 /// runs fully offline in local-only mode.
 ///
 /// Navigation: floating glass capsule + center Scan FAB (Midnight Ledger).
+/// First run: onboarding gates Home; returning users go straight in.
 library;
 
 import 'dart:ui';
@@ -16,6 +17,7 @@ import 'screens/gaji_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/insights_screen.dart';
 import 'screens/ledger_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/supabase_service.dart';
@@ -74,14 +76,14 @@ class _BootstrapAppState extends State<BootstrapApp> {
   Widget build(BuildContext context) {
     if (_error != null) {
       return MaterialApp(
-        title: 'QRIS Ledger',
+        title: 'Saku',
         theme: appTheme,
         home: _InitErrorScreen(error: _error!, onRetry: _init),
       );
     }
     if (!_ready) {
       return MaterialApp(
-        title: 'QRIS Ledger',
+        title: 'Saku',
         theme: appTheme,
         home: const _LoadingScreen(),
       );
@@ -102,7 +104,7 @@ class _LoadingScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('QRIS Ledger',
+            Text('Saku',
                 style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -128,7 +130,7 @@ class _InitErrorScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.paper,
-      appBar: AppBar(title: const Text('QRIS Ledger')),
+      appBar: AppBar(title: const Text('Saku')),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -158,6 +160,7 @@ class QrisLedgerApp extends StatefulWidget {
 
 class _QrisLedgerAppState extends State<QrisLedgerApp> {
   bool _authed = false;
+  bool? _onboardingDone; // null = still loading the first-run flag.
 
   @override
   void initState() {
@@ -168,6 +171,7 @@ class _QrisLedgerAppState extends State<QrisLedgerApp> {
     if (svc.isAuthed) {
       AppState.instance.subscribeRealtime();
     }
+    _loadOnboarding();
     svc.authStateChanges.listen((data) {
       final session = data.session;
       final nowAuthed = !svc.isConfigured || session != null;
@@ -181,25 +185,54 @@ class _QrisLedgerAppState extends State<QrisLedgerApp> {
     });
   }
 
+  /// First-run flag: onboarding gates Home on first run only.
+  /// Runs after BootstrapApp init, so Hive/SharedPreferences are ready.
+  Future<void> _loadOnboarding() async {
+    final done = await OnboardingPrefs.isDone();
+    if (mounted) setState(() => _onboardingDone = done);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_authed) {
       return MaterialApp(
-        title: 'QRIS Ledger',
+        title: 'Saku',
         theme: appTheme,
         home: AuthGate(onDone: () => setState(() => _authed = true)),
       );
     }
+    // First run: show onboarding before Home. Returning users skip it.
+    if (_onboardingDone == null) {
+      return MaterialApp(
+        title: 'Saku',
+        theme: appTheme,
+        home: const Scaffold(
+          backgroundColor: AppColors.paper,
+          body: Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+        ),
+      );
+    }
+    if (!_onboardingDone!) {
+      return MaterialApp(
+        title: 'Saku',
+        theme: appTheme,
+        home: OnboardingScreen(
+          onDone: () => setState(() => _onboardingDone = true),
+        ),
+      );
+    }
     return MaterialApp(
-      title: 'QRIS Ledger',
+      title: 'Saku',
       theme: appTheme,
       home: const HomeShell(),
     );
   }
 }
 
-/// Tab mapping: 0 Home, 1 Ledger, 2 Scan (center FAB), 3 Insights, 4 Gaji.
-/// Settings opens as a full route from the top-right button.
+/// Tab mapping: 0 Beranda, 1 Riwayat, 2 Scan (center FAB), 3 Ringkasan,
+/// 4 Gaji. Settings opens as a full route from the profile button.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -214,13 +247,13 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   String _syncText() {
     switch (AppState.instance.syncStatus) {
       case SyncStatus.synced:
-        return 'Synced';
+        return 'Tersinkron';
       case SyncStatus.pending:
-        return 'Pending';
+        return 'Menunggu';
       case SyncStatus.offline:
-        return 'Offline';
+        return 'Luring';
       case SyncStatus.localOnly:
-        return 'Local-only';
+        return 'Lokal saja';
     }
   }
 
@@ -263,7 +296,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ),
                   alignment: Alignment.center,
                   child: const Text(
-                    'Q',
+                    'S',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
@@ -272,7 +305,27 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Text('QRIS Ledger'),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Saku',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    Text(
+                      'kantong gajimu',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
             actions: [
@@ -307,10 +360,27 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Settings',
-                onPressed: _openSettings,
-                icon: const Icon(Icons.settings_outlined),
+              // Profile icon on Home (top-right) → Settings screen.
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: IconButton(
+                  tooltip: 'Pengaturan',
+                  onPressed: _openSettings,
+                  icon: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.ink.withValues(alpha: 0.08),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.person_rounded,
+                      color: AppColors.ink,
+                      size: 21,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -328,7 +398,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
-                        'Local-only — connect Supabase to sync across devices',
+                        'Mode lokal — hubungkan Supabase untuk sinkron antar perangkat',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
@@ -439,8 +509,8 @@ class _GlassCapsuleNav extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _item(0, Icons.home_rounded, 'Home'),
-              _item(1, Icons.receipt_long_rounded, 'Ledger'),
+              _item(0, Icons.home_rounded, 'Beranda'),
+              _item(1, Icons.receipt_long_rounded, 'Riwayat'),
               // Center Scan FAB.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -467,7 +537,7 @@ class _GlassCapsuleNav extends StatelessWidget {
                   ),
                 ),
               ),
-              _item(3, Icons.pie_chart_rounded, 'Insights'),
+              _item(3, Icons.pie_chart_rounded, 'Ringkasan'),
               _item(4, Icons.account_balance_wallet_rounded, 'Gaji'),
             ],
           ),

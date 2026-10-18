@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saku adaptive-icon background: ink #0B1220 -> violet #7C3AED diagonal. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="45"
+        android:startColor="#0B1220"
+        android:centerColor="#4C1D95"
+        android:endColor="#7C3AED" />
+</shape>

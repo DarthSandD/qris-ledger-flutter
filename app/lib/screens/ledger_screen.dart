@@ -1,13 +1,27 @@
-/// Ledger: search + filters, Paid vs Pending totals, per-row actions.
+/// Riwayat: semua pengeluaran tercatat — cari + filter + ekspor/impor.
+///
+/// Satu aksi utama: "Ekspor & Impor" membuka satu lembar berisi
+/// Ekspor CSV / Ekspor JSON / Impor JSON. Status tersimpan
+/// (Pending/Paid/Cancelled) tidak diubah — hanya label tampilannya
+/// yang berbahasa Indonesia.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'handoff_sheet.dart';
+import 'scan_screen.dart';
+
+const _statusLabels = {
+  'Pending': 'Menunggu',
+  'Paid': 'Lunas',
+  'Cancelled': 'Dibatalkan',
+};
 
 class LedgerScreen extends StatefulWidget {
   const LedgerScreen({super.key});
@@ -21,6 +35,93 @@ class _LedgerScreenState extends State<LedgerScreen> {
   String? _cat;
   String? _wallet;
   String? _status;
+
+  Widget _motion(int index, Widget child) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return StaggerIn(index: index, child: child);
+  }
+
+  Future<void> _showExportImport() async {
+    final state = AppState.instance;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.download),
+              title: const Text('Ekspor CSV'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                SharePlus.instance.share(ShareParams(
+                  text: state.exportCsv(),
+                  subject: 'Saku — cadangan CSV',
+                ));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.download),
+              title: const Text('Ekspor JSON'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                SharePlus.instance.share(ShareParams(
+                  text: state.exportJson(),
+                  subject: 'Saku — cadangan JSON',
+                ));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.upload),
+              title: const Text('Impor JSON'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _importDialog();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _importDialog() async {
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Impor JSON'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 8,
+          decoration: const InputDecoration(
+            labelText: 'Tempel isi file cadangan JSON',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Impor')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final msg = await AppState.instance.importJson(ctrl.text);
+      if (mounted) showToast(context, msg);
+    } catch (e) {
+      if (mounted) showToast(context, 'Gagal impor: $e', isError: true);
+    }
+  }
+
+  void _resetFilters() => setState(() {
+        _cat = null;
+        _wallet = null;
+        _status = null;
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -47,14 +148,41 @@ class _LedgerScreenState extends State<LedgerScreen> {
           return true;
         }).toList();
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Riwayat', style: AppType.sectionTitle),
+                        SizedBox(height: 2),
+                        Text(
+                          'Semua pengeluaranmu yang tercatat.',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _showExportImport,
+                    icon: const Icon(Icons.import_export, size: 18),
+                    label: const Text('Ekspor & Impor'),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Column(
                 children: [
                   TextField(
                     decoration: const InputDecoration(
-                      labelText: 'Cari merchant / catatan',
+                      labelText: 'Cari penjual / catatan',
                       prefixIcon: Icon(Icons.search),
                     ),
                     onChanged: (v) => setState(() => _query = v),
@@ -74,8 +202,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         _FilterChip(
                           label: 'Dompet',
                           value: _wallet,
-                          options:
-                              wallets.map((w) => w['name']!).toList(),
+                          options: wallets.map((w) => w['name']!).toList(),
                           onPick: (v) => setState(() => _wallet = v),
                         ),
                         const SizedBox(width: 8),
@@ -83,18 +210,15 @@ class _LedgerScreenState extends State<LedgerScreen> {
                           label: 'Status',
                           value: _status,
                           options: const ['Pending', 'Paid', 'Cancelled'],
+                          displayNames: _statusLabels,
                           onPick: (v) => setState(() => _status = v),
                         ),
                         if (_cat != null ||
                             _wallet != null ||
                             _status != null)
                           TextButton(
-                            onPressed: () => setState(() {
-                              _cat = null;
-                              _wallet = null;
-                              _status = null;
-                            }),
-                            child: const Text('Reset filter'),
+                            onPressed: _resetFilters,
+                            child: const Text('Atur ulang filter'),
                           ),
                       ],
                     ),
@@ -111,7 +235,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: _TotalChip(
-                            label: 'Pending',
+                            label: 'Menunggu',
                             value: state.displayAmt(pending),
                             color: AppColors.amber),
                       ),
@@ -121,65 +245,101 @@ class _LedgerScreenState extends State<LedgerScreen> {
               ),
             ),
             Expanded(
-              child: filtered.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Tidak ada transaksi yang cocok.',
-                        style: TextStyle(color: AppColors.muted),
+              child: all.isEmpty
+                  ? Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: EmptyState(
+                          title: 'Belum ada pengeluaran',
+                          subtitle:
+                              'Scan QRIS pertama kamu untuk mencatat pengeluaran.',
+                          actionLabel: 'Scan QRIS',
+                          onAction: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const ScanScreen(),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: filtered.length,
-                      itemBuilder: (ctx, i) {
-                        final tx = filtered[i];
-                        return Card(
-                          child: ListTile(
-                            leading: Avatar(name: tx.merchant),
-                            title: Text(tx.merchant,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
-                            subtitle: Row(
-                              children: [
-                                CategoryPill(category: tx.category),
-                                const SizedBox(width: 6),
-                                StatusPill(status: tx.status),
-                              ],
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  state.displayAmt(tx.amount),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                PopupMenuButton<String>(
-                                  onSelected: (action) =>
-                                      _onAction(context, tx, action),
-                                  itemBuilder: (_) => [
-                                    if (tx.status != 'Paid')
-                                      const PopupMenuItem(
-                                          value: 'paid',
-                                          child: Text('Tandai Lunas')),
-                                    if (tx.status == 'Pending')
-                                      const PopupMenuItem(
-                                          value: 'cancel',
-                                          child: Text('Batalkan')),
-                                    const PopupMenuItem(
-                                        value: 'handoff',
-                                        child: Text('Handoff')),
-                                    const PopupMenuItem(
-                                        value: 'delete',
-                                        child: Text('Hapus')),
-                                  ],
-                                ),
-                              ],
-                            ),
+                  : filtered.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Tidak ada transaksi yang cocok.',
+                                style:
+                                    TextStyle(color: AppColors.muted),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: _resetFilters,
+                                child: const Text('Atur ulang filter'),
+                              ),
+                            ],
                           ),
-                        );
-                      },
-                    ),
+                        )
+                      : ListView.builder(
+                          padding:
+                              const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          itemCount: filtered.length,
+                          itemBuilder: (ctx, i) {
+                            final tx = filtered[i];
+                            return _motion(
+                              i,
+                              Card(
+                                child: ListTile(
+                                  leading: Avatar(name: tx.merchant),
+                                  title: Text(tx.merchant,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w600)),
+                                  subtitle: Row(
+                                    children: [
+                                      CategoryPill(
+                                          category: tx.category),
+                                      const SizedBox(width: 6),
+                                      StatusPill(status: tx.status),
+                                    ],
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        state.displayAmt(tx.amount),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold),
+                                      ),
+                                      PopupMenuButton<String>(
+                                        onSelected: (action) => _onAction(
+                                            context, tx, action),
+                                        itemBuilder: (_) => [
+                                          if (tx.status != 'Paid')
+                                            const PopupMenuItem(
+                                                value: 'paid',
+                                                child:
+                                                    Text('Tandai Lunas')),
+                                          if (tx.status == 'Pending')
+                                            const PopupMenuItem(
+                                                value: 'cancel',
+                                                child: Text('Batalkan')),
+                                          const PopupMenuItem(
+                                              value: 'handoff',
+                                              child: Text('Bayar')),
+                                          const PopupMenuItem(
+                                              value: 'delete',
+                                              child: Text('Hapus')),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
             ),
           ],
         );
@@ -193,6 +353,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     switch (action) {
       case 'paid':
         await state.updateTransaction(tx.copyWith(status: 'Paid'));
+        await HapticFeedback.lightImpact();
         if (context.mounted) showToast(context, 'Ditandai lunas.');
         break;
       case 'cancel':
@@ -207,7 +368,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Hapus transaksi?'),
-            content: Text('Hapus "${tx.merchant}" dari ledger?'),
+            content: Text('Hapus "${tx.merchant}" dari riwayat?'),
             actions: [
               TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
@@ -233,11 +394,13 @@ class _FilterChip extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onPick,
+    this.displayNames,
   });
   final String label;
   final String? value;
   final List<String> options;
   final void Function(String?) onPick;
+  final Map<String, String>? displayNames;
 
   @override
   Widget build(BuildContext context) {
@@ -247,8 +410,8 @@ class _FilterChip extends StatelessWidget {
       items: [
         DropdownMenuItem<String>(
             value: null, child: Text('Semua $label')),
-        ...options.map((o) =>
-            DropdownMenuItem<String>(value: o, child: Text(o))),
+        ...options.map((o) => DropdownMenuItem<String>(
+            value: o, child: Text(displayNames?[o] ?? o))),
       ],
       onChanged: onPick,
     );

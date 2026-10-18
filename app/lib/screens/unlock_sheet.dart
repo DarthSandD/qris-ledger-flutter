@@ -1,19 +1,22 @@
-/// Strict Mode unlock sheet (P17): 10-second countdown + type the EXACT
-/// sentence + pick a reason. Unlock lasts 15 minutes. No PIN bypass.
+/// Lembar buka Mode Tegas: hitung mundur 10 detik + ketik kalimat
+/// PERSIS sama + pilih alasan. Buka kunci berlaku 15 menit.
+/// Tidak ada jalan pintas PIN. Nada baik, tidak menyalahkan.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 
-/// Shows the unlock sheet. [expectedSentence] is generated from the real
-/// worst-over bucket (or [STRICT_OFF_SENTENCE] when turning Strict off).
-/// Returns the chosen reason, or null if cancelled.
+/// Menampilkan lembar buka kunci. [expectedSentence] dibuat dari
+/// kantong yang paling lewat (atau kalimat matikan Mode Tegas saat
+/// mematikan Mode Tegas). Mengembalikan alasan yang dipilih,
+/// atau null jika dibatalkan.
 Future<String?> showUnlockSheet(
   BuildContext context, {
     required String expectedSentence,
@@ -109,6 +112,11 @@ class _UnlockSheetState extends State<UnlockSheet> {
               widget.title,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
+            const SizedBox(height: 2),
+            const Text(
+              'Jeda sebentar, lalu tulis kalimat kesadaranmu.',
+              style: TextStyle(color: AppColors.muted),
+            ),
             const SizedBox(height: 8),
             const Text(
               'Jeda kesadaran 10 detik. Ketik kalimat berikut persis sama '
@@ -157,7 +165,7 @@ class _UnlockSheetState extends State<UnlockSheet> {
             FilledButton(
               onPressed: !canConfirm
                   ? null
-                  : () {
+                  : () async {
                       if (!validateUnlockInput(
                           _text.text, widget.expectedSentence)) {
                         showToast(context,
@@ -165,10 +173,13 @@ class _UnlockSheetState extends State<UnlockSheet> {
                             isError: true);
                         return;
                       }
+                      await HapticFeedback.lightImpact();
                       final reason = _reason == 'Lainnya' && _freeText.trim().isNotEmpty
                           ? _freeText.trim()
                           : _reason;
-                      Navigator.of(context).pop(reason);
+                      if (context.mounted) {
+                        Navigator.of(context).pop(reason);
+                      }
                     },
               child: Text(canConfirm
                   ? 'Lanjut'
@@ -191,8 +202,8 @@ class _UnlockSheetState extends State<UnlockSheet> {
   }
 }
 
-/// Runs the full unlock: sheet -> 15-min window -> log -> native push.
-/// Returns true when unlocked.
+/// Menjalankan buka kunci penuh: lembar -> jendela 15 menit -> log.
+/// Mengembalikan true jika berhasil dibuka.
 Future<bool> runStrictUnlock(
   BuildContext context, {
   required String expectedSentence,

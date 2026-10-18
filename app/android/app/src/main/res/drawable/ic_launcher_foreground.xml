@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saku adaptive-icon foreground: white pocket outline + QRIS-red
+     scan-corner brackets on transparent. Original vector, no assets. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Pocket outline: rounded trapezoid, open at top. -->
+    <path
+        android:pathData="M33,40 L39,77 L69,77 L75,40"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <!-- Pocket stitch dash. -->
+    <path
+        android:pathData="M42,52 L66,52"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- QRIS scan-corner brackets (red). -->
+    <path
+        android:pathData="M18,28 V18 H28"
+        android:strokeColor="#E11D2E"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M80,18 H90 V28"
+        android:strokeColor="#E11D2E"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M18,80 V90 H28"
+        android:strokeColor="#E11D2E"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M80,90 H90 V80"
+        android:strokeColor="#E11D2E"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+</vector>

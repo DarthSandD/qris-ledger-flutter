@@ -1,8 +1,12 @@
-/// Scan: full-screen camera + corner brackets + torch + paste + demo +
-/// manual entry. On scan: CRC check first; invalid CRC never proceeds.
+/// Scan QRIS: kamera + tempel kode + demo + catat manual.
+/// Alur: Scan → Konfirmasi → Selesai (maksimal 3 ketukan).
+/// Pada scan: cek CRC dulu; CRC tidak valid tidak pernah lanjut.
+/// Catat manual adalah satu lembar: nominal + kategori + dompet
+/// (+ penjual / catatan opsional), tanpa QR.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../models.dart';
@@ -10,6 +14,20 @@ import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'handoff_sheet.dart';
+
+/// Nama dompet/bank untuk tampilan. Nilai tersimpan tidak berubah.
+String _walletLabel(String raw) {
+  switch (raw) {
+    case 'BCA Mobile':
+      return 'BCA';
+    case "Livin' by Mandiri":
+      return "Livin'";
+    case 'Custom / Lainnya':
+      return 'Lainnya';
+    default:
+      return raw;
+  }
+}
 
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
@@ -23,7 +41,7 @@ class _ScanScreenState extends State<ScanScreen> {
   final _paste = TextEditingController();
   bool _torchOn = false;
   bool _handling = false;
-  String? _payload; // in-memory only, never persisted
+  String? _payload; // hanya di memori, tidak pernah disimpan
 
   @override
   void dispose() {
@@ -62,6 +80,20 @@ class _ScanScreenState extends State<ScanScreen> {
     _showConfirm(parsed);
   }
 
+  Future<void> _saveAndHandoff(Transaction tx) async {
+    await AppState.instance.addTransaction(tx);
+    await HapticFeedback.lightImpact();
+    if (!mounted) return;
+    showToast(context, 'Disimpan sebagai Menunggu.');
+    await showHandoffSheet(
+      context,
+      tx: tx,
+      payload: _payload,
+    );
+    _payload = null;
+    _handling = false;
+  }
+
   void _showConfirm(QrisParsed parsed) {
     final amountCtrl = TextEditingController(
       text: parsed.amount != null ? parsed.amount!.toInt().toString() : '',
@@ -78,7 +110,7 @@ class _ScanScreenState extends State<ScanScreen> {
           builder: (ctx, setSheet) {
             final amount =
                 double.tryParse(amountCtrl.text.replaceAll(',', '')) ?? 0;
-            // Pre-save guard (P16): simulate pushing the bucket over.
+            // Penjaga pra-simpan: simulasi mendorong kantong melewati batas.
             String? guard;
             if (amount > 0) {
               final state = AppState.instance;
@@ -132,7 +164,7 @@ class _ScanScreenState extends State<ScanScreen> {
                         Expanded(
                           child: Text(
                             parsed.merchantName.isEmpty
-                                ? '(Merchant tidak dikenal)'
+                                ? '(Penjual tidak dikenal)'
                                 : parsed.merchantName,
                             style: const TextStyle(
                               fontSize: 20,
@@ -181,7 +213,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       items: wallets
                           .map((w) => DropdownMenuItem(
                                 value: w['name']!,
-                                child: Text(w['name']!),
+                                child: Text(_walletLabel(w['name']!)),
                               ))
                           .toList(),
                       onChanged: (v) =>
@@ -247,19 +279,10 @@ class _ScanScreenState extends State<ScanScreen> {
                           note: noteCtrl.text,
                           status: 'Pending',
                         );
-                        AppState.instance.addTransaction(tx).then((_) {
-                          if (mounted && ctx.mounted) {
-                            Navigator.of(ctx).pop();
-                            showToast(context, 'Disimpan sebagai Pending.');
-                            showHandoffSheet(
-                              context,
-                              tx: tx,
-                              payload: _payload,
-                            ).then((_) => _handling = false);
-                          }
-                        });
+                        Navigator.of(ctx).pop();
+                        _saveAndHandoff(tx);
                       },
-                      child: const Text('Simpan sebagai Pending'),
+                      child: const Text('Simpan sebagai Menunggu'),
                     ),
                     TextButton(
                       onPressed: () {
@@ -280,6 +303,169 @@ class _ScanScreenState extends State<ScanScreen> {
     });
   }
 
+  /// Catat manual: satu lembar — nominal + kategori + dompet
+  /// (+ penjual / catatan opsional). Tanpa QR, tanpa payload.
+  void _showManual() {
+    final merchantCtrl = TextEditingController();
+    final amountCtrl = TextEditingController();
+    String wallet = wallets.first['name']!;
+    String category = cats.first;
+    final noteCtrl = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            return Container(
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.96),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadii.sheet),
+                ),
+                border: Border.all(color: AppColors.glassBorder),
+              ),
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 12,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Catat manual',
+                      style: TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Tanpa scan — isi nominal, kategori, dan dompet.',
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: merchantCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Penjual (opsional)'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amountCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Nominal (Rp)'),
+                      onChanged: (_) => setSheet(() {}),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [10000, 20000, 50000, 100000, 200000]
+                          .map((v) => ActionChip(
+                                label: Text(formatIdr(v)),
+                                onPressed: () {
+                                  amountCtrl.text = v.toString();
+                                  setSheet(() {});
+                                },
+                              ))
+                          .toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: wallet,
+                      items: wallets
+                          .map((w) => DropdownMenuItem(
+                                value: w['name']!,
+                                child: Text(_walletLabel(w['name']!)),
+                              ))
+                          .toList(),
+                      onChanged: (v) =>
+                          setSheet(() => wallet = v ?? wallet),
+                      decoration:
+                          const InputDecoration(labelText: 'Dompet / Bank'),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: category,
+                      items: cats
+                          .map((c) => DropdownMenuItem(
+                                value: c,
+                                child: Text(c),
+                              ))
+                          .toList(),
+                      onChanged: (v) =>
+                          setSheet(() => category = v ?? category),
+                      decoration:
+                          const InputDecoration(labelText: 'Kategori'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: noteCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Catatan (opsional)'),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () {
+                        final amt =
+                            double.tryParse(amountCtrl.text) ?? 0;
+                        if (amt <= 0) {
+                          showToast(context, 'Isi nominal dulu.',
+                              isError: true);
+                          return;
+                        }
+                        final merchant =
+                            merchantCtrl.text.trim().isEmpty
+                                ? 'Catatan manual'
+                                : merchantCtrl.text.trim();
+                        final tx = Transaction(
+                          id: 'tx_${DateTime.now().millisecondsSinceEpoch}',
+                          ts: DateTime.now().millisecondsSinceEpoch,
+                          merchant: merchant,
+                          city: '',
+                          nmid: '',
+                          mcc: '',
+                          amount: amt.round(),
+                          category: category,
+                          wallet: wallet,
+                          note: noteCtrl.text,
+                          status: 'Pending',
+                        );
+                        _payload = null;
+                        Navigator.of(ctx).pop();
+                        _saveAndHandoff(tx);
+                      },
+                      child: const Text('Simpan'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Batal'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -291,7 +477,38 @@ class _ScanScreenState extends State<ScanScreen> {
                 controller: _controller,
                 onDetect: _onDetect,
               ),
-              // Corner brackets (the memorable scan-hero element).
+              // Judul + subjudul layar, di atas pratinjau kamera.
+              Positioned(
+                top: 16,
+                left: 16,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Scan QRIS',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Arahkan kamera ke kode QRIS.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              // Bingkai sudut (elemen pahlawan scan).
               Center(
                 child: SizedBox(
                   width: 260,
@@ -302,44 +519,14 @@ class _ScanScreenState extends State<ScanScreen> {
               Positioned(
                 top: 16,
                 right: 16,
-                child: Column(
-                  children: [
-                    FloatingActionButton.small(
-                      heroTag: 'torch',
-                      onPressed: () async {
-                        await _controller.toggleTorch();
-                        setState(() => _torchOn = !_torchOn);
-                      },
-                      child: Icon(
-                          _torchOn ? Icons.flash_on : Icons.flash_off),
-                    ),
-                    const SizedBox(height: 8),
-                    FloatingActionButton.small(
-                      heroTag: 'gallery',
-                      onPressed: () => showToast(context,
-                          'Gallery tidak tersedia di build ini — pakai kamera, tempel, atau Demo.'),
-                      child: const Icon(Icons.photo_library),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                bottom: 16,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: const Text(
-                      'Arahkan kamera ke kode QRIS',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
+                child: FloatingActionButton.small(
+                  heroTag: 'torch',
+                  onPressed: () async {
+                    await _controller.toggleTorch();
+                    setState(() => _torchOn = !_torchOn);
+                  },
+                  child: Icon(
+                      _torchOn ? Icons.flash_on : Icons.flash_off),
                 ),
               ),
             ],
@@ -352,7 +539,7 @@ class _ScanScreenState extends State<ScanScreen> {
               TextField(
                 controller: _paste,
                 decoration: InputDecoration(
-                  labelText: 'Tempel string QRIS',
+                  labelText: 'Tempel kode QRIS',
                   suffixIcon: IconButton(
                     icon: const Icon(Icons.arrow_forward),
                     onPressed: () {
@@ -383,6 +570,15 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _showManual,
+                  icon: const Icon(Icons.edit_note),
+                  label: const Text('Catat manual'),
+                ),
+              ),
             ],
           ),
         ),
@@ -410,7 +606,7 @@ class _CornerPainter extends CustomPainter {
       [
         Offset(size.width, size.height - len),
         Offset(size.width, size.height),
-        Offset(size.width - len, size.height)
+        Offset(size.width, size.height - len)
       ],
       [
         Offset(len, size.height),

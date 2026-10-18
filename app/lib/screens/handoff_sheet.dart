@@ -1,6 +1,6 @@
-/// Handoff sheet: Open App / Copy Payload / Show QR Again / Mark Paid /
-/// Cancel. The payload is kept in memory only for this sheet — it is NEVER
-/// persisted, synced, or exported.
+/// Lembar bayar: Buka Aplikasi / Salin Kode / Tampilkan QR Lagi /
+/// Tandai Lunas / Tutup. Kode QRIS hanya di memori untuk lembar ini —
+/// TIDAK PERNAH disimpan, disinkronkan, atau diekspor.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,6 +13,20 @@ import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'unlock_sheet.dart';
+
+/// Nama dompet/bank untuk tampilan. Nilai tersimpan tidak berubah.
+String _walletLabel(String raw) {
+  switch (raw) {
+    case 'BCA Mobile':
+      return 'BCA';
+    case "Livin' by Mandiri":
+      return "Livin'";
+    case 'Custom / Lainnya':
+      return 'Lainnya';
+    default:
+      return raw;
+  }
+}
 
 Future<void> showHandoffSheet(
   BuildContext context, {
@@ -45,7 +59,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
     final state = AppState.instance;
     if (state.strictLockedNow) {
       showToast(context,
-          'Strict Mode mengunci Buka Aplikasi — unlock dulu dengan jeda kesadaran.',
+          'Mode Tegas mengunci Buka Aplikasi — buka kunci dulu dengan jeda kesadaran.',
           isError: true);
       final lock = state.strictLock();
       final worst = lock.overBuckets.isNotEmpty ? lock.overBuckets.first : null;
@@ -53,7 +67,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
         final ok = await runStrictUnlock(
           context,
           expectedSentence: buildUnlockSentence(worst.bucket, worst.over),
-          title: 'Unlock Strict Mode',
+          title: 'Buka Mode Tegas',
           bucket: worst.bucket,
           overAmount: worst.over,
         );
@@ -77,13 +91,14 @@ class _HandoffSheetState extends State<HandoffSheet> {
     final opened = await NativeBridge.openApp(pkg);
     if (!mounted) return;
     showToast(context, opened
-        ? 'Membuka ${tx.wallet}…'
-        : 'Jika aplikasi tidak terbuka, buka manual ${tx.wallet} lalu tempel payload atau scan QR yang ditampilkan.');
+        ? 'Membuka ${_walletLabel(tx.wallet)}…'
+        : 'Jika aplikasi tidak terbuka, buka manual ${_walletLabel(tx.wallet)} lalu tempel kode atau pindai QR yang ditampilkan.');
   }
 
   @override
   Widget build(BuildContext context) {
     final state = AppState.instance;
+    final walletLabel = _walletLabel(tx.wallet);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.96),
@@ -108,6 +123,16 @@ class _HandoffSheetState extends State<HandoffSheet> {
             ),
           ),
           const SizedBox(height: 14),
+          const Text(
+            'Bayar dengan…',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Pilih dompetmu untuk menyelesaikan pembayaran.',
+            style: TextStyle(color: AppColors.muted),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               Avatar(name: tx.merchant),
@@ -122,7 +147,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
                           fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      '${state.displayAmt(tx.amount)} · ${tx.wallet}',
+                      '${state.displayAmt(tx.amount)} · $walletLabel',
                       style: const TextStyle(color: AppColors.muted),
                     ),
                   ],
@@ -154,7 +179,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
           FilledButton.icon(
             onPressed: _openApp,
             icon: const Icon(Icons.open_in_new),
-            label: Text('Buka ${tx.wallet}'),
+            label: Text('Buka $walletLabel'),
           ),
           const SizedBox(height: 8),
           Row(
@@ -163,13 +188,16 @@ class _HandoffSheetState extends State<HandoffSheet> {
                 child: OutlinedButton.icon(
                   onPressed: widget.payload == null
                       ? null
-                      : () {
-                          Clipboard.setData(
+                      : () async {
+                          await Clipboard.setData(
                               ClipboardData(text: widget.payload!));
-                          showToast(context, 'Payload disalin.');
+                          await HapticFeedback.lightImpact();
+                          if (context.mounted) {
+                            showToast(context, 'Kode bayar disalin.');
+                          }
                         },
                   icon: const Icon(Icons.copy),
-                  label: const Text('Salin Payload'),
+                  label: const Text('Salin Kode Bayar'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -197,6 +225,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
                       : () async {
                           await state.updateTransaction(
                               tx.copyWith(status: 'Paid'));
+                          await HapticFeedback.lightImpact();
                           if (context.mounted) {
                             showToast(context, 'Ditandai lunas.');
                             Navigator.of(context).pop();
@@ -215,10 +244,10 @@ class _HandoffSheetState extends State<HandoffSheet> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            'Payload QRIS tidak pernah disimpan atau dikirim ke server.',
+          const Text(
+            'Kode QRIS tidak pernah disimpan atau dikirim ke server.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted, fontSize: 11),
+            style: TextStyle(color: AppColors.muted, fontSize: 11),
           ),
         ],
       ),

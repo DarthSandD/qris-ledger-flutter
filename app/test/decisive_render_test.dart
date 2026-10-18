@@ -61,14 +61,26 @@ void main() {
     await tester.pump();
     // ignore: avoid_print
     print('DECISIVE: AFTER pump');
-    await tester.pump(const Duration(seconds: 2));
+    // Small incremental pumps only — one big pump(Duration) jump can trip
+    // the framework's `elapsedInSeconds >= 0` assertion.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // Saku first-run shows Onboarding — skip it to reach Home.
+    if (find.text('Lewati').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Lewati'));
+      await tester.pump();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
     // ignore: avoid_print
     print('DECISIVE: AFTER pump2, checking texts');
-    expect(find.text('QRIS Ledger'), findsWidgets);
+    expect(find.text('Saku'), findsWidgets);
     expect(find.text('Scan QRIS'), findsWidgets);
-    expect(find.text('Home'), findsWidgets);
-    expect(find.text('Ledger'), findsWidgets);
-    expect(find.text('Insights'), findsWidgets);
+    expect(find.text('Beranda'), findsWidgets);
+    expect(find.text('Riwayat'), findsWidgets);
+    expect(find.text('Ringkasan'), findsWidgets);
     expect(find.text('Gaji'), findsWidgets);
   });
 }

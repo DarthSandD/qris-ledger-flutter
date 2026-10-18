@@ -1,13 +1,31 @@
-/// Gaji: salary + payday + split editor (presets + custom, sum must be
-/// 100) + per-bucket limit/spent/remaining + goal + required monthly.
+/// Gaji & Kantong: gaji + tanggal gajian + bagi gaji (preset atau
+/// kustom, total harus 100%) + arti tiap kantong + batas bulan ini +
+/// pengumuman kantong yang mendekati / melewati batas, diurutkan dari
+/// yang paling lewat (rankOverBuckets). Nada baik, tidak menyalahkan.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
+
+const _bucketLabels = {
+  'Needs': 'Kebutuhan',
+  'Wants': 'Keinginan',
+  'Savings': 'Tabungan',
+};
+
+const _bucketMeanings = {
+  'Needs':
+      'Kebutuhan hidup: tagihan, belanja, transport, kesehatan, pendidikan.',
+  'Wants': 'Keinginan: makanan & minuman, hiburan, lainnya.',
+  'Savings': 'Tabungan: target yang disisihkan, bukan pengeluaran.',
+};
+
+String _bucketLabel(String bucket) => _bucketLabels[bucket] ?? bucket;
 
 class GajiScreen extends StatefulWidget {
   const GajiScreen({super.key});
@@ -98,7 +116,13 @@ class _GajiScreenState extends State<GajiScreen> {
       goalDeadline: _goalDeadlineCtrl.text,
     );
     await state.saveSalary(cfg);
+    await HapticFeedback.lightImpact();
     if (mounted) showToast(context, 'Pengaturan gaji disimpan.');
+  }
+
+  Widget _motion(int index, Widget child) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return StaggerIn(index: index, child: child);
   }
 
   @override
@@ -111,6 +135,7 @@ class _GajiScreenState extends State<GajiScreen> {
         final v = validateSplit(splits);
         final salary = double.tryParse(_salaryCtrl.text) ?? 0;
         final statuses = state.bucketStatuses();
+        final ranked = rankOverBuckets(statuses);
         final goalDeadline = _goalDeadlineCtrl.text;
         final needMonthly = requiredMonthly(
           double.tryParse(_goalTargetCtrl.text) ?? 0,
@@ -122,13 +147,20 @@ class _GajiScreenState extends State<GajiScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Text('Gaji & Kantong', style: AppType.sectionTitle),
+              const SizedBox(height: 2),
+              const Text(
+                'Atur gajimu, lalu bagi ke kantong.',
+                style: TextStyle(color: AppColors.muted),
+              ),
+              const SizedBox(height: 16),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Gaji take-home',
+                      const Text('Gaji bersih',
                           style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       TextField(
@@ -190,7 +222,7 @@ class _GajiScreenState extends State<GajiScreen> {
                             controller: _needsCtrl,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                                labelText: 'Needs %'),
+                                labelText: 'Kebutuhan %'),
                             onChanged: (_) => setState(() {}),
                           )),
                           const SizedBox(width: 8),
@@ -199,7 +231,7 @@ class _GajiScreenState extends State<GajiScreen> {
                             controller: _wantsCtrl,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                                labelText: 'Wants %'),
+                                labelText: 'Keinginan %'),
                             onChanged: (_) => setState(() {}),
                           )),
                           const SizedBox(width: 8),
@@ -208,7 +240,7 @@ class _GajiScreenState extends State<GajiScreen> {
                             controller: _savingsCtrl,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                                labelText: 'Savings %'),
+                                labelText: 'Tabungan %'),
                             onChanged: (_) => setState(() {}),
                           )),
                         ],
@@ -225,8 +257,18 @@ class _GajiScreenState extends State<GajiScreen> {
                       const SizedBox(height: 4),
                       for (final b in limitBuckets)
                         Text(
-                          '$b: ${state.displayAmt(salary * (v.splits[b] ?? 0) / 100)}',
+                          '${_bucketLabel(b)}: ${state.displayAmt(salary * (v.splits[b] ?? 0) / 100)}',
                           style: const TextStyle(color: AppColors.muted),
+                        ),
+                      const SizedBox(height: 8),
+                      for (final b in limitBuckets)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            '• ${_bucketLabel(b)} — ${_bucketMeanings[b]}',
+                            style: const TextStyle(
+                                color: AppColors.muted, fontSize: 12),
+                          ),
                         ),
                     ],
                   ),
@@ -290,44 +332,101 @@ class _GajiScreenState extends State<GajiScreen> {
                   style: TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              for (final st in statuses)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+              if (ranked.isNotEmpty) ...[
+                for (var i = 0; i < ranked.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _motion(
+                      i,
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: ranked[i].status == 'over'
+                              ? AppColors.primary.withValues(alpha: 0.10)
+                              : AppColors.amber.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          ranked[i].status == 'over'
+                              ? '${_bucketLabel(ranked[i].bucket)} sudah lewat '
+                                  '${state.displayAmt(ranked[i].over)} dari batas '
+                                  'bulan ini (${ranked[i].pct.round()}%). '
+                                  'Tidak apa-apa — kamu bisa atur ulang pembagiannya.'
+                              : '${_bucketLabel(ranked[i].bucket)} sudah '
+                                  '${ranked[i].pct.round()}% dari batas bulan ini — '
+                                  'hampir sampai.',
+                          style: TextStyle(
+                            color: ranked[i].status == 'over'
+                                ? AppColors.primaryDark
+                                : AppColors.amberDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Text(
+                  kindToneFooter(),
+                  style: const TextStyle(
+                      color: AppColors.muted, fontSize: 12),
+                ),
+                const SizedBox(height: 8),
+              ],
+              for (var i = 0; i < statuses.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _motion(
+                    i,
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                                child: Text(st.bucket,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w600))),
+                            Row(
+                              children: [
+                                Expanded(
+                                    child: Text(
+                                        _bucketLabel(statuses[i].bucket),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w600))),
+                                Text(
+                                  '${statuses[i].pct.isInfinite ? 999 : statuses[i].pct.round()}%',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
                             Text(
-                              '${st.pct.isInfinite ? 999 : st.pct.round()}%',
+                              _bucketMeanings[statuses[i].bucket] ?? '',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.bold),
+                                  color: AppColors.muted, fontSize: 12),
+                            ),
+                            const SizedBox(height: 10),
+                            GradientBar(
+                              value: ((statuses[i].pct.isInfinite
+                                          ? 100
+                                          : statuses[i].pct) /
+                                      100)
+                                  .clamp(0.0, 1.0),
+                              color: statuses[i].status == 'over'
+                                  ? AppColors.primary
+                                  : statuses[i].status == 'warning'
+                                      ? AppColors.amber
+                                      : AppColors.teal,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              statuses[i].bucket == 'Savings'
+                                  ? 'Target disisihkan: ${state.displayAmt(statuses[i].limit)}'
+                                  : 'Terpakai ${state.displayAmt(statuses[i].spent)} dari ${state.displayAmt(statuses[i].limit)} · sisa ${state.displayAmt(statuses[i].remaining)}',
+                              style:
+                                  const TextStyle(color: AppColors.muted),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                        GradientBar(
-                          value: ((st.pct.isInfinite ? 100 : st.pct) / 100)
-                              .clamp(0.0, 1.0),
-                          color: st.status == 'over'
-                              ? AppColors.primary
-                              : st.status == 'warning'
-                                  ? AppColors.amber
-                                  : AppColors.teal,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          st.bucket == 'Savings'
-                              ? 'Target disisihkan: ${state.displayAmt(st.limit)}'
-                              : 'Terpakai ${state.displayAmt(st.spent)} dari ${state.displayAmt(st.limit)} · sisa ${state.displayAmt(st.remaining)}',
-                          style: const TextStyle(color: AppColors.muted),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -348,9 +447,12 @@ class _PresetPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: reduceMotion ? Duration.zero : AppMotion.medium,
+        curve: AppMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
           color: active ? AppColors.ink : Colors.white,

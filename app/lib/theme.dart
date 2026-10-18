@@ -1,13 +1,24 @@
-/// Midnight Ledger design tokens + shared widgets for QRIS Ledger v2.0.1.
+/// Saku design tokens + shared widgets (formerly QRIS Ledger, v2.1.0).
 ///
+/// Brand: "Saku" — Indonesian for pocket. Tagline: "kantong gajimu".
 /// ONE direction: deep ink navy + light paper, ONE hero gradient
 /// (navy -> violet, hero card ONLY), QRIS red as the single action accent,
 /// teal = Paid/positive, amber = warning. Plus Jakarta Sans.
 /// All colors live HERE — screens must use AppColors / AppRadii /
-/// AppShadows / AppMotion, never hardcoded Color(0x...) values.
+/// AppShadows / AppMotion / AppType / AppGlass, never hardcoded Color(0x...) values.
 library;
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+
+/// Brand identity constants. Package stays com.darren.qrisledger.
+class AppBrand {
+  static const name = 'Saku';
+  static const tagline = 'kantong gajimu';
+  static const fullTagline = 'Saku — kantong gajimu';
+  static const package = 'com.darren.qrisledger';
+}
 
 class AppColors {
   // Core.
@@ -29,10 +40,33 @@ class AppColors {
   static const border = Color(0xFFE2E8F0);
   static const borderSoft = Color(0xFFEDF2F7);
 
-  // Glass.
-  static const glassWhite = Color(0xB3FFFFFF); // ~70% white
-  static const glassBorder = Color(0x40FFFFFF); // 25% white rim
-  static const glassDark = Color(0x330B1220);
+  // Saku aliases — same values, brand-readable names.
+  static const scanRed = Color(0xFFE11D2E); // QRIS red: Scan action only
+  static const danger = Color(0xFFE11D2E);
+  static const success = Color(0xFF0EA5A4); // teal = Paid / positive
+  static const warning = Color(0xFFF59E0B);
+  static const surface = Color(0xFFF8FAFC);
+  static const onInk = Colors.white;
+  static const onPaper = Color(0xFF0B1220);
+  static const violetSoft = Color(0xFFDDD6FE);
+  static const inkSoft = Color(0xFF1E293B);
+  static const violetGlow = Color(0x667C3AED);
+
+  // Glass capsule nav (floating bottom nav).
+  static const navGlassBackground = Color(0xE6FFFFFF); // ~90% white
+  static const navGlassBorder = Color(0x330B1220);
+  static const navActiveBackground = Color(0xFF0B1220);
+  static const navActiveForeground = Colors.white;
+  static const navInactiveForeground = Color(0xFF64748B);
+  // Scan FAB inside the capsule nav.
+  static const navFabBackground = Color(0xFFE11D2E);
+  static const navFabForeground = Colors.white;
+
+  // Translucent-blur surfaces (use with GlassBlur / AppGlass).
+  static const blurSurface = Color(0xB3FFFFFF); // ~70% white over blur
+  static const blurSurfaceDark = Color(0x660B1220);
+  static const blurBorder = Color(0x40FFFFFF);
+  static const glassBorder = blurBorder;
 
   // Hero gradient (used ONLY on the balance hero card).
   static const heroGradient = LinearGradient(
@@ -86,6 +120,12 @@ class AppRadii {
   static const double pill = 999;
   static const double input = 14;
   static const double sheet = 28;
+  // Saku additions.
+  static const double navCapsule = 999; // glass capsule nav
+  static const double fab = 999; // circular Scan FAB
+  static const double icon = 28; // squircle-ish icon rounding
+  static const double button = 14;
+  static const double chip = 999;
 }
 
 class AppShadows {
@@ -122,6 +162,26 @@ class AppShadows {
       offset: Offset(0, 8),
     ),
   ];
+  // Glass capsule nav: softer, wider, lifted.
+  static const glassNav = [
+    BoxShadow(
+      color: Color(0x1A0B1220),
+      blurRadius: 32,
+      offset: Offset(0, 12),
+    ),
+    BoxShadow(
+      color: Color(0x0D0B1220),
+      blurRadius: 8,
+      offset: Offset(0, 2),
+    ),
+  ];
+  static const cardHover = [
+    BoxShadow(
+      color: Color(0x1F0B1220),
+      blurRadius: 24,
+      offset: Offset(0, 10),
+    ),
+  ];
 }
 
 class AppMotion {
@@ -131,6 +191,13 @@ class AppMotion {
   static const spring = Cubic(0.34, 1.56, 0.64, 1.0); // overshoot pop
   static const easeOut = Curves.easeOutCubic;
   static const easeInOut = Curves.easeInOutCubic;
+  // Saku / Apple-fluid additions: critically-damped springs, interruptible.
+  static const springSoft = Cubic(0.22, 1.0, 0.36, 1.0);
+  static const springSnappy = Cubic(0.2, 1.4, 0.36, 1.0);
+  static const sheetCurve = Cubic(0.32, 0.72, 0.0, 1.0);
+  static const heroCurve = Curves.easeOutQuart;
+  static const sheetIn = Duration(milliseconds: 380);
+  static const sheetOut = Duration(milliseconds: 300);
 }
 
 class AppType {
@@ -156,6 +223,50 @@ class AppType {
     fontWeight: FontWeight.w600,
     letterSpacing: 0.2,
   );
+  // Saku additions: ExtraBold (w800) numbers, nav + onboarding type.
+  static const numberDisplay = TextStyle(
+    fontSize: 40,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.8,
+    height: 1.05,
+  );
+  static const numberLarge = TextStyle(
+    fontSize: 32,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.6,
+    height: 1.1,
+  );
+  static const numberMedium = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.4,
+    height: 1.15,
+  );
+  static const navLabel = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.1,
+  );
+  static const onboardingTitle = TextStyle(
+    fontSize: 28,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+    height: 1.15,
+  );
+  static const onboardingBody = TextStyle(
+    fontSize: 15,
+    height: 1.5,
+  );
+}
+
+/// Translucent-blur constants. Use sparingly — sheets, nav, hero-adjacent
+/// surfaces only. Always pair blur with a translucent fill so content
+/// stays legible when blur is unavailable.
+class AppGlass {
+  static const double blurSigma = 18.0;
+  static const double blurSigmaStrong = 28.0;
+  static const double navBlurSigma = 22.0;
+  static const double sheetBlurSigma = 16.0;
 }
 
 final appTheme = ThemeData(
@@ -241,6 +352,73 @@ final appTheme = ThemeData(
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
   ),
 );
+
+/// Saku theme alias — same ThemeData, brand-readable name.
+final sakuTheme = appTheme;
+
+/// Translucent-blur surface: BackdropFilter + translucent fill + rim.
+/// Keep sparing (nav, sheets, hero-adjacent). Falls back gracefully to
+/// the translucent fill alone where backdrop blur is unavailable.
+class GlassBlur extends StatelessWidget {
+  const GlassBlur({
+    super.key,
+    required this.child,
+    this.padding,
+    this.radius = AppRadii.card,
+    this.sigma = AppGlass.blurSigma,
+    this.fill = AppColors.blurSurface,
+    this.borderColor = AppColors.blurBorder,
+    this.shadows = AppShadows.soft,
+  });
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final double radius;
+  final double sigma;
+  final Color fill;
+  final Color borderColor;
+  final List<BoxShadow>? shadows;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: borderColor, width: 1),
+            boxShadow: shadows,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Glass capsule nav shell: floating pill with blur, rim, and soft lift.
+/// Children (nav items + Scan FAB) are supplied by the caller.
+class GlassNavBar extends StatelessWidget {
+  const GlassNavBar({super.key, required this.child, this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassBlur(
+      radius: AppRadii.navCapsule,
+      sigma: AppGlass.navBlurSigma,
+      fill: AppColors.navGlassBackground,
+      borderColor: AppColors.navGlassBorder,
+      shadows: AppShadows.glassNav,
+      padding: padding ?? const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: child,
+    );
+  }
+}
 
 /// Legacy avatar palette — kept for Avatar (category-colored initials).
 const avatarColors = [

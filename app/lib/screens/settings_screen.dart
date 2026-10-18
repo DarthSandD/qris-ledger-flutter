@@ -1,4 +1,5 @@
-/// Settings: Strict Mode, PIN, export/import/clear, privacy, account, sync.
+/// Pengaturan: Mode Tegas, PIN, cadangan, privasi, akun, sinkron.
+/// Semua label berbahasa Indonesia. "Strict Mode" disebut "Mode Tegas".
 library;
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _refreshGrants();
   }
+
   Future<void> _refreshGrants() async {
     final u = await NativeBridge.isUsageGranted();
     final o = await NativeBridge.isOverlayGranted();
@@ -41,11 +43,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _toggleStrict(bool value) async {
     final state = AppState.instance;
     if (!value) {
-      // Disabling needs the awareness flow (P17).
+      // Mematikan butuh alur kesadaran.
       final ok = await runStrictUnlock(
         context,
         expectedSentence: strictOffSentence,
-        title: 'Matikan Strict Mode',
+        title: 'Matikan Mode Tegas',
         bucket: 'Strict',
         overAmount: 0,
       );
@@ -57,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
     if (mounted) {
       showToast(context,
-          value ? 'Strict Mode aktif.' : 'Strict Mode dimatikan.');
+          value ? 'Mode Tegas aktif.' : 'Mode Tegas dimatikan.');
     }
   }
 
@@ -115,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           controller: ctrl,
           maxLines: 8,
           decoration: const InputDecoration(
-            labelText: 'Tempel isi file backup JSON',
+            labelText: 'Tempel isi file cadangan JSON',
           ),
         ),
         actions: [
@@ -167,9 +169,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case SyncStatus.pending:
         return 'Menunggu sinkron';
       case SyncStatus.offline:
-        return 'Offline';
+        return 'Luring';
       case SyncStatus.localOnly:
-        return 'Local-only';
+        return 'Hanya lokal';
     }
   }
 
@@ -177,314 +179,331 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final state = AppState.instance;
     final svc = SupabaseService.instance;
-    return AnimatedBuilder(
-      animation: state,
-      builder: (context, _) {
-        final strictEnabled = state.strictCfg['enabled'] == true;
-        final buckets = (state.strictCfg['buckets'] as Map?) ?? {};
-        final lock = state.strictLock();
-        final nativeActive =
-            strictEnabled && _usageGranted && _overlayGranted;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Account + sync.
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Akun & Sinkron',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      Text(
-                        svc.isConfigured
-                            ? (svc.currentUserEmail ?? 'Belum masuk')
-                            : 'Local-only — connect Supabase to sync across devices',
-                        style: const TextStyle(color: AppColors.muted),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Text('Status sinkron: ',
-                              style: TextStyle(color: AppColors.muted)),
-                          Text(_syncLabel(),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              await state.sync();
-                              if (context.mounted) {
-                                showToast(context, 'Sinkron dicoba.');
-                              }
-                            },
-                            icon: const Icon(Icons.sync),
-                            label: const Text('Sinkron sekarang'),
-                          ),
-                          const SizedBox(width: 8),
-                          if (svc.isAuthed)
+    return Scaffold(
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Pengaturan'),
+            Text(
+              'PIN, ekspor, dan akunmu.',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) {
+          final strictEnabled = state.strictCfg['enabled'] == true;
+          final buckets = (state.strictCfg['buckets'] as Map?) ?? {};
+          final lock = state.strictLock();
+          final nativeActive =
+              strictEnabled && _usageGranted && _overlayGranted;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Akun + sinkron.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Akun & Sinkron',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Text(
+                          svc.isConfigured
+                              ? (svc.currentUserEmail ?? 'Belum masuk')
+                              : 'Hanya lokal — hubungkan Supabase untuk sinkron antar perangkat',
+                          style: const TextStyle(color: AppColors.muted),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Text('Status sinkron: ',
+                                style: TextStyle(color: AppColors.muted)),
+                            Text(_syncLabel(),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
                             OutlinedButton.icon(
                               onPressed: () async {
-                                await svc.signOut();
-                                await state.refreshSyncStatus();
+                                await state.sync();
                                 if (context.mounted) {
-                                  showToast(context, 'Keluar.');
+                                  showToast(context, 'Sinkron dicoba.');
                                 }
                               },
-                              icon: const Icon(Icons.logout),
-                              label: const Text('Keluar'),
+                              icon: const Icon(Icons.sync),
+                              label: const Text('Sinkron sekarang'),
                             ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Strict Mode.
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text('Strict Mode',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold)),
-                          ),
-                          Switch(
-                            value: strictEnabled,
-                            onChanged: _toggleStrict,
-                          ),
-                        ],
-                      ),
-                      const Text(
-                        'Saat bucket yang dipilih melewati batas, aplikasi '
-                        'dompet/bank diblokir sampai unlock jeda kesadaran '
-                        '(10 detik + ketik kalimat + alasan, unlock 15 menit).',
-                        style: TextStyle(
-                            color: AppColors.muted, fontSize: 12),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Status saat ini: ${lock.locked ? 'TERKUNCI' : 'tidak terkunci'}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: lock.locked
-                              ? AppColors.primary
-                              : AppColors.teal,
+                            const SizedBox(width: 8),
+                            if (svc.isAuthed)
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await svc.signOut();
+                                  await state.refreshSyncStatus();
+                                  if (context.mounted) {
+                                    showToast(context, 'Keluar.');
+                                  }
+                                },
+                                icon: const Icon(Icons.logout),
+                                label: const Text('Keluar'),
+                              ),
+                          ],
                         ),
-                      ),
-                      Text(
-                        'Blocking native: ${nativeActive ? 'AKTIF' : 'TIDAK AKTIF'}'
-                        ' (Usage Access: ${_usageGranted ? 'diberikan' : 'belum'} · '
-                        'Overlay: ${_overlayGranted ? 'diberikan' : 'belum'})',
-                        style: const TextStyle(
-                            color: AppColors.muted, fontSize: 12),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          OutlinedButton(
-                            onPressed: () async {
-                              await NativeBridge.openUsageSettings();
-                              await _refreshGrants();
-                            },
-                            child: const Text('Beri Usage Access'),
-                          ),
-                          OutlinedButton(
-                            onPressed: () async {
-                              await NativeBridge.openOverlaySettings();
-                              await _refreshGrants();
-                            },
-                            child: const Text('Beri Izin Overlay'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text('Bucket yang diblokir:'),
-                      CheckboxListTile(
-                        title: const Text('Needs'),
-                        value: buckets['Needs'] != false,
-                        onChanged: (v) => _toggleBucket('Needs', v ?? true),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                      ),
-                      CheckboxListTile(
-                        title: const Text('Wants'),
-                        value: buckets['Wants'] != false,
-                        onChanged: (v) => _toggleBucket('Wants', v ?? true),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                      ),
-                      if (state.strictLogs.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        const Text('Riwayat unlock:',
-                            style: TextStyle(fontWeight: FontWeight.w600)),
-                        for (final log in state.strictLogs.take(5))
-                          ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                                '${log.bucket} · ${formatIdr(log.overAmount)}'),
-                            subtitle: Text(log.reason),
-                            trailing: Text(
-                              DateTime.fromMillisecondsSinceEpoch(log.ts)
-                                  .toString()
-                                  .substring(0, 16),
-                              style: const TextStyle(
-                                  color: AppColors.muted, fontSize: 11),
-                            ),
-                          ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              // PIN.
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('PIN Aplikasi',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(
-                        state.pinSet
-                            ? 'PIN aktif (hash SHA-256, hanya di perangkat).'
-                            : 'Belum ada PIN.',
-                        style: const TextStyle(color: AppColors.muted),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          OutlinedButton(
-                            onPressed: _pinDialog,
-                            child: Text(
-                                state.pinSet ? 'Ubah PIN' : 'Buat PIN'),
+                const SizedBox(height: 12),
+                // Mode Tegas.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text('Mode Tegas',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            Switch(
+                              value: strictEnabled,
+                              onChanged: _toggleStrict,
+                            ),
+                          ],
+                        ),
+                        const Text(
+                          'Saku mengunci aplikasi dompet saat kantong sudah habis — '
+                          'buka kunci dengan jeda + kalimat kesadaran.',
+                          style: TextStyle(
+                              color: AppColors.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Status saat ini: ${lock.locked ? 'TERKUNCI' : 'tidak terkunci'}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: lock.locked
+                                ? AppColors.primary
+                                : AppColors.teal,
                           ),
-                          const SizedBox(width: 8),
-                          if (state.pinSet)
+                        ),
+                        Text(
+                          'Pemblokiran di perangkat: ${nativeActive ? 'AKTIF' : 'TIDAK AKTIF'}'
+                          ' (Usage Access: ${_usageGranted ? 'diberikan' : 'belum'} · '
+                          'Overlay: ${_overlayGranted ? 'diberikan' : 'belum'})',
+                          style: const TextStyle(
+                              color: AppColors.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
                             OutlinedButton(
                               onPressed: () async {
-                                await state.removePin();
-                                if (context.mounted) {
-                                  showToast(context, 'PIN dihapus.');
-                                }
+                                await NativeBridge.openUsageSettings();
+                                await _refreshGrants();
                               },
-                              child: const Text('Hapus PIN'),
+                              child: const Text('Beri Usage Access'),
                             ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Backup.
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Backup',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () => SharePlus.instance.share(
-                              ShareParams(
-                                text: state.exportCsv(),
-                                subject: 'QRIS Ledger — backup CSV',
+                            OutlinedButton(
+                              onPressed: () async {
+                                await NativeBridge.openOverlaySettings();
+                                await _refreshGrants();
+                              },
+                              child: const Text('Beri Izin Overlay'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        const Text('Kantong yang dikunci:'),
+                        CheckboxListTile(
+                          title: const Text('Kebutuhan'),
+                          value: buckets['Needs'] != false,
+                          onChanged: (v) => _toggleBucket('Needs', v ?? true),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                        ),
+                        CheckboxListTile(
+                          title: const Text('Keinginan'),
+                          value: buckets['Wants'] != false,
+                          onChanged: (v) => _toggleBucket('Wants', v ?? true),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                        ),
+                        if (state.strictLogs.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          const Text('Riwayat buka kunci:',
+                              style: TextStyle(fontWeight: FontWeight.w600)),
+                          for (final log in state.strictLogs.take(5))
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                  '${log.bucket} · ${formatIdr(log.overAmount)}'),
+                              subtitle: Text(log.reason),
+                              trailing: Text(
+                                DateTime.fromMillisecondsSinceEpoch(log.ts)
+                                    .toString()
+                                    .substring(0, 16),
+                                style: const TextStyle(
+                                    color: AppColors.muted, fontSize: 11),
                               ),
                             ),
-                            icon: const Icon(Icons.download),
-                            label: const Text('Export CSV'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => SharePlus.instance.share(
-                              ShareParams(
-                                text: state.exportJson(),
-                                subject: 'QRIS Ledger — backup JSON',
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // PIN.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('PIN Aplikasi',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text(
+                          state.pinSet
+                              ? 'PIN aktif (hash SHA-256, hanya di perangkat).'
+                              : 'Belum ada PIN.',
+                          style: const TextStyle(color: AppColors.muted),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            OutlinedButton(
+                              onPressed: _pinDialog,
+                              child: Text(
+                                  state.pinSet ? 'Ubah PIN' : 'Buat PIN'),
+                            ),
+                            const SizedBox(width: 8),
+                            if (state.pinSet)
+                              OutlinedButton(
+                                onPressed: () async {
+                                  await state.removePin();
+                                  if (context.mounted) {
+                                    showToast(context, 'PIN dihapus.');
+                                  }
+                                },
+                                child: const Text('Hapus PIN'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // Cadangan.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Cadangan',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => SharePlus.instance.share(
+                                ShareParams(
+                                  text: state.exportCsv(),
+                                  subject: 'Saku — cadangan CSV',
+                                ),
+                              ),
+                              icon: const Icon(Icons.download),
+                              label: const Text('Ekspor CSV'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => SharePlus.instance.share(
+                                ShareParams(
+                                  text: state.exportJson(),
+                                  subject: 'Saku — cadangan JSON',
+                                ),
+                              ),
+                              icon: const Icon(Icons.download),
+                              label: const Text('Ekspor JSON'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _importDialog,
+                              icon: const Icon(Icons.upload),
+                              label: const Text('Impor JSON'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _clearDialog,
+                              icon: const Icon(Icons.delete_forever),
+                              label: const Text('Hapus semua'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primary,
                               ),
                             ),
-                            icon: const Icon(Icons.download),
-                            label: const Text('Export JSON'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: _importDialog,
-                            icon: const Icon(Icons.upload),
-                            label: const Text('Import JSON'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: _clearDialog,
-                            icon: const Icon(Icons.delete_forever),
-                            label: const Text('Hapus semua'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              // Privacy.
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Privasi',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      SizedBox(height: 4),
-                      Text(
-                        '• Tanpa login bank, tanpa auto-pay, tanpa auto-debit.\n'
-                        '• Payload QRIS tidak pernah disimpan, tidak pernah dikirim ke server.\n'
-                        '• Strict Mode hanya membaca nama package aplikasi yang dibuka — '
-                        'tidak pernah membaca isi layar, ketikan, atau tangkapan layar.\n'
-                        '• Data sinkron milik akunmu sendiri (RLS Supabase). '
-                        'Kamu bisa mematikan Strict Mode kapan pun lewat alur kesadaran, '
-                        'atau lewat Settings sistem (cabut Usage Access / Overlay).',
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                    ],
+                const SizedBox(height: 12),
+                // Privasi.
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Privasi',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text(
+                          '• Tanpa login bank, tanpa auto-pay, tanpa auto-debit.\n'
+                          '• Kode QRIS tidak pernah disimpan, tidak pernah dikirim ke server.\n'
+                          '• Mode Tegas hanya membaca nama package aplikasi yang dibuka — '
+                          'tidak pernah membaca isi layar, ketikan, atau tangkapan layar.\n'
+                          '• Data sinkron milik akunmu sendiri (RLS Supabase). '
+                          'Kamu bisa mematikan Mode Tegas kapan pun lewat alur kesadaran, '
+                          'atau lewat Pengaturan sistem (cabut Usage Access / Overlay).',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                kindToneFooter(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: AppColors.muted, fontSize: 12),
-              ),
-            ],
-          ),
-        );
-      },
+                const SizedBox(height: 12),
+                Text(
+                  kindToneFooter(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: AppColors.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
