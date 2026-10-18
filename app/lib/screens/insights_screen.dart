@@ -6,6 +6,7 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../coach.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -21,9 +22,11 @@ class InsightsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppState.instance;
-    return AnimatedBuilder(
-      animation: state,
-      builder: (context, _) {
+    return CoachTrigger(
+      feature: CoachFeature.ringkasan,
+      child: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) {
         final paid =
             state.transactions.where((t) => t.status == 'Paid').toList();
         final total = paid.fold(0, (a, t) => a + t.amount);
@@ -66,11 +69,24 @@ class InsightsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Ringkasan', style: AppType.sectionTitle),
-              const SizedBox(height: 2),
-              const Text(
-                'Pola pengeluaranmu dalam satu pandangan.',
-                style: TextStyle(color: AppColors.muted),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Ringkasan', style: AppType.sectionTitle),
+                        SizedBox(height: 2),
+                        Text(
+                          'Pola pengeluaranmu dalam satu pandangan.',
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const CoachHelpButton(feature: CoachFeature.ringkasan),
+                ],
               ),
               const SizedBox(height: 16),
               Text(
@@ -294,6 +310,7 @@ class InsightsScreen extends StatelessWidget {
           ),
         );
       },
+    ),
     );
   }
 }

@@ -1,9 +1,29 @@
-/// Saku design tokens + shared widgets (formerly QRIS Ledger, v2.1.0).
+/// Saku design tokens + shared widgets (formerly QRIS Ledger, v2.2.0).
 ///
 /// Brand: "Saku" — Indonesian for pocket. Tagline: "kantong gajimu".
-/// ONE direction: deep ink navy + light paper, ONE hero gradient
-/// (navy -> violet, hero card ONLY), QRIS red as the single action accent,
-/// teal = Paid/positive, amber = warning. Plus Jakarta Sans.
+/// Headline: "Scan untuk tahu. Scan untuk lindungi."
+/// (User-facing brand copy lives in lib/brand.dart — SakuBrand.)
+///
+/// COLOR PSYCHOLOGY SYSTEM (v2.2.0) — every token documents its role +
+/// feeling. 60-30-10: ~60% warm paper, ~30% deep ink, ~10% accents.
+/// * Warm paper #FAF8F5 — human, authentic, calm. The default surface.
+/// * Deep ink #0B1220 — trust, premium. Text, hero, nav-active.
+/// * Calm teal #0E7C7B (+ mint tint) — safe, on-track, growth.
+///   Savings + success + Paid. Teal text on paper: 4.7:1.
+/// * QRIS red #E11D2E — Scan action + urgent attention ONLY, sparingly.
+///   Never for over-limit, never for wants. Red text on paper must use
+///   primaryDark #B50F1D (6.5:1); plain red on paper is 4.5:1 borderline.
+/// * Warm amber #F59E0B — Hati-hati / watch out. Text uses amberDark.
+/// * Soft coral #F97066 — over-limit alert WITHOUT shame. Fill/icon only;
+///   text uses overLimitText #B42318 (6.2:1). Always paired with a kind
+///   sentence + an icon — never red alone, never coral alone.
+/// * Buckets carry meaning: Kebutuhan = deep teal-blue (stability),
+///   Keinginan = warm orange (energy / choice), Tabungan = forest green
+///   (growth). Orange/coral fills use darker *Text variants for text.
+/// * Violet #7C3AED — hero / brand moments ONLY (hero gradient).
+///   Never for categories, never for states.
+/// * Semantic states are ALWAYS icon + text (color-blind safe).
+///   All text colors meet ≥4.5:1 against paper #FAF8F5 and white.
 /// All colors live HERE — screens must use AppColors / AppRadii /
 /// AppShadows / AppMotion / AppType / AppGlass, never hardcoded Color(0x...) values.
 library;
@@ -13,6 +33,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 /// Brand identity constants. Package stays com.darren.qrisledger.
+/// Kept for compat — user-facing brand copy lives in lib/brand.dart
+/// (SakuBrand) and must be used for any displayed string.
 class AppBrand {
   static const name = 'Saku';
   static const tagline = 'kantong gajimu';
@@ -21,31 +43,47 @@ class AppBrand {
 }
 
 class AppColors {
-  // Core.
-  static const ink = Color(0xFF0B1220);
+  // Core — each token names its role + feeling (see file header).
+  // ~60% warm paper: human, authentic, calm. Default surface.
+  static const ink = Color(0xFF0B1220); // ~30%: trust, premium. Text/hero.
   static const inkDeep = Color(0xFF070D1A);
-  static const paper = Color(0xFFF8FAFC);
+  static const paper = Color(0xFFFAF8F5); // warm paper background
   static const card = Colors.white;
-  static const primary = Color(0xFFE11D2E); // QRIS red: action accent only
+  // QRIS red: Scan action + urgent attention ONLY, sparingly.
+  // Never over-limit (use coral), never wants (use orange).
+  static const primary = Color(0xFFE11D2E);
+  // Darker red for red TEXT on paper (6.5:1). Plain red is borderline.
   static const primaryDark = Color(0xFFB50F1D);
-  static const violet = Color(0xFF7C3AED); // hero gradient end only
+  // Violet: hero / brand moments ONLY (hero gradient). Never states.
+  static const violet = Color(0xFF7C3AED);
   static const violetDeep = Color(0xFF4C1D95);
-  static const teal = Color(0xFF0EA5A4);
-  static const tealDark = Color(0xFF0B7C7B);
+  // Calm teal: safe, on-track, growth. Savings + success + Paid.
+  // Teal text on paper: 4.7:1. Mint = soft teal-tinted background.
+  static const teal = Color(0xFF0E7C7B);
+  static const tealDark = Color(0xFF0A5C5B);
+  static const mint = Color(0xFFD9F0EE);
+  // Warm amber: Hati-hati / watch out. Text uses amberDark (6.7:1).
   static const amber = Color(0xFFF59E0B);
   static const amberDark = Color(0xFF92400E);
   static const blue = Color(0xFF2563EB);
-  static const muted = Color(0xFF64748B);
-  static const mutedDark = Color(0xFF94A3B8);
-  static const border = Color(0xFFE2E8F0);
-  static const borderSoft = Color(0xFFEDF2F7);
+  // Secondary text on paper: 5.1:1 (passes ≥4.5:1).
+  static const muted = Color(0xFF5B6B7F);
+  static const mutedDark = Color(0xFF94A3B8); // secondary text ON INK only
+  // Warm-tinted borders to sit on warm paper (not cool gray).
+  static const border = Color(0xFFE9E3DC);
+  static const borderSoft = Color(0xFFF0EBE5);
+  // Soft coral: over-limit alert WITHOUT shame. Fill/icon ONLY —
+  // text must use overLimitText (6.2:1). Always + kind copy + icon,
+  // never color alone, never plain red for over-limit.
+  static const overLimit = Color(0xFFF97066);
+  static const overLimitText = Color(0xFFB42318);
 
   // Saku aliases — same values, brand-readable names.
   static const scanRed = Color(0xFFE11D2E); // QRIS red: Scan action only
-  static const danger = Color(0xFFE11D2E);
-  static const success = Color(0xFF0EA5A4); // teal = Paid / positive
+  static const danger = Color(0xFFE11D2E); // urgent attention only
+  static const success = Color(0xFF0E7C7B); // teal = Paid / positive
   static const warning = Color(0xFFF59E0B);
-  static const surface = Color(0xFFF8FAFC);
+  static const surface = Color(0xFFFAF8F5);
   static const onInk = Colors.white;
   static const onPaper = Color(0xFF0B1220);
   static const violetSoft = Color(0xFFDDD6FE);
@@ -57,7 +95,7 @@ class AppColors {
   static const navGlassBorder = Color(0x330B1220);
   static const navActiveBackground = Color(0xFF0B1220);
   static const navActiveForeground = Colors.white;
-  static const navInactiveForeground = Color(0xFF64748B);
+  static const navInactiveForeground = Color(0xFF5B6B7F);
   // Scan FAB inside the capsule nav.
   static const navFabBackground = Color(0xFFE11D2E);
   static const navFabForeground = Colors.white;
@@ -76,10 +114,18 @@ class AppColors {
     stops: [0.0, 0.55, 1.0],
   );
 
-  // Bucket hues (one hue per bucket, used for bars + pills + icons).
-  static const needs = Color(0xFF2563EB);
-  static const wants = Color(0xFFE11D2E);
-  static const savings = Color(0xFF0EA5A4);
+  // Bucket hues — each carries meaning (bars + pills + icons).
+  // Kebutuhan = deep teal-blue (stability). Text-safe as-is (6.7:1).
+  static const needs = Color(0xFF1D5C8A);
+  static const needsText = Color(0xFF1D5C8A);
+  // Keinginan = warm orange (energy / choice). Fill/icon only —
+  // text must use wantsText (4.9:1); plain orange text is 3.4:1.
+  static const wants = Color(0xFFEA580C);
+  static const wantsText = Color(0xFFC2410C);
+  // Tabungan = forest green (growth). Text-safe as-is (4.7:1 on paper);
+  // savingsText is the darker variant for small text (6.7:1).
+  static const savings = Color(0xFF15803D);
+  static const savingsText = Color(0xFF166534);
 
   static Color bucketColor(String bucket) {
     switch (bucket) {
@@ -94,19 +140,43 @@ class AppColors {
     }
   }
 
-  /// Distinct, saturated category colors — consistent everywhere
-  /// (donut + pills + icons). Indexed by category list order.
+  /// Category colors WITH meaning — name-based, text-safe (all ≥4.7:1
+  /// on paper/white), so a category reads the same everywhere
+  /// (donut + pills + icons). Unknown names fall back to the palette.
+  static const Map<String, Color> categoryMeaning = {
+    // Energy / choice — appetite, everyday pleasures.
+    'Makanan & Minuman': Color(0xFFC2410C),
+    // Movement / stability — steady, reliable.
+    'Transport': Color(0xFF1D5C8A),
+    // Daily essentials — grounded, sustaining.
+    'Belanja / Groceries': Color(0xFF166534),
+    // Steady obligations — calm, neutral slate.
+    'Tagihan': Color(0xFF475569),
+    // Fun / play — warm, lively (dark pink, text-safe).
+    'Hiburan': Color(0xFFBE185D),
+    // Care / wellbeing — calm teal.
+    'Kesehatan': Color(0xFF0E7C7B),
+    // Growth / learning — deep blue.
+    'Pendidikan': Color(0xFF1E40AF),
+    // Everything else — muted slate.
+    'Lainnya': Color(0xFF5B6B7F),
+  };
+
+  /// Category color for [category]. Prefers the meaning map above;
+  /// [order]-indexed palette is the fallback for custom categories.
   static Color categoryColor(String category, List<String> order) {
+    final named = categoryMeaning[category];
+    if (named != null) return named;
     final i = order.indexOf(category);
     const palette = [
-      Color(0xFFE11D2E),
-      Color(0xFF0EA5A4),
-      Color(0xFF2563EB),
-      Color(0xFFF59E0B),
-      Color(0xFF8B5CF6),
-      Color(0xFFEC4899),
-      Color(0xFF10B981),
-      Color(0xFF64748B),
+      Color(0xFFC2410C),
+      Color(0xFF1D5C8A),
+      Color(0xFF166534),
+      Color(0xFF475569),
+      Color(0xFFBE185D),
+      Color(0xFF0E7C7B),
+      Color(0xFF1E40AF),
+      Color(0xFF5B6B7F),
     ];
     if (i < 0) return palette.last;
     return palette[i % palette.length];
@@ -126,6 +196,29 @@ class AppRadii {
   static const double icon = 28; // squircle-ish icon rounding
   static const double button = 14;
   static const double chip = 999;
+  static const double pocketFlap = 10; // pocket-flap tab bottom radius
+}
+
+/// Layout spacing tokens (Worker 4 — motion/layout polish).
+/// Screens use these instead of ad-hoc SizedBox heights so vertical
+/// rhythm stays consistent: 20px between sections, 12px inside cards.
+/// Layout tokens only — no colors live here.
+class AppSpacing {
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+
+  /// Gap between major sections (Home hero → list → Kantong).
+  static const double section = 20;
+
+  /// Standard outer padding for scrollable screens.
+  static const EdgeInsets screen = EdgeInsets.fromLTRB(16, 12, 16, 16);
+
+  /// Standard padding inside a card.
+  static const EdgeInsets card = EdgeInsets.all(16);
 }
 
 class AppShadows {
@@ -421,15 +514,16 @@ class GlassNavBar extends StatelessWidget {
 }
 
 /// Legacy avatar palette — kept for Avatar (category-colored initials).
+/// Aligned with the category-meaning hues (text-safe on tint).
 const avatarColors = [
-  Color(0xFFE11D2E),
-  Color(0xFF0EA5A4),
-  Color(0xFF2563EB),
-  Color(0xFFF59E0B),
-  Color(0xFF8B5CF6),
-  Color(0xFFEC4899),
-  Color(0xFF10B981),
-  Color(0xFF64748B),
+  Color(0xFFC2410C),
+  Color(0xFF1D5C8A),
+  Color(0xFF166534),
+  Color(0xFF475569),
+  Color(0xFFBE185D),
+  Color(0xFF0E7C7B),
+  Color(0xFF1E40AF),
+  Color(0xFF5B6B7F),
 ];
 
 Color avatarColor(String name) {

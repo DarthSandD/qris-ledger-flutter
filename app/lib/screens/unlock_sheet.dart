@@ -6,9 +6,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../models.dart';
+import '../motion.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -173,7 +173,7 @@ class _UnlockSheetState extends State<UnlockSheet> {
                             isError: true);
                         return;
                       }
-                      await HapticFeedback.lightImpact();
+                      SakuHaptics.unlock();
                       final reason = _reason == 'Lainnya' && _freeText.trim().isNotEmpty
                           ? _freeText.trim()
                           : _reason;

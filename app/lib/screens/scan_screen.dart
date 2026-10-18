@@ -6,10 +6,11 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../coach.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -82,7 +83,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _saveAndHandoff(Transaction tx) async {
     await AppState.instance.addTransaction(tx);
-    await HapticFeedback.lightImpact();
+    SakuHaptics.scanSuccess();
     if (!mounted) return;
     showToast(context, 'Disimpan sebagai Menunggu.');
     await showHandoffSheet(
@@ -101,6 +102,9 @@ class _ScanScreenState extends State<ScanScreen> {
     String wallet = wallets.first['name']!;
     String category = cats.first;
     final noteCtrl = TextEditingController();
+    // Tracks whether the over-limit guard has already buzzed, so the
+    // heavy limit haptic fires once per appearance, not per rebuild.
+    var guardBuzzed = false;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -127,6 +131,17 @@ class _ScanScreenState extends State<ScanScreen> {
                 }
               }
             }
+            // Limit moment: the guard just appeared → one heavy buzz.
+            // Post-frame so no side effect runs during build; resets
+            // when the guard clears so it can buzz again if it returns.
+            if (guard != null && !guardBuzzed) {
+              guardBuzzed = true;
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => SakuHaptics.limitReached(),
+              );
+            } else if (guard == null) {
+              guardBuzzed = false;
+            }
             return Container(
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.96),
@@ -146,16 +161,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
+                    const Center(child: SakuSheetHandle()),
                     const SizedBox(height: 14),
                     Row(
                       children: [
@@ -337,16 +343,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
+                    const Center(child: SakuSheetHandle()),
                     const SizedBox(height: 14),
                     const Text(
                       'Catat manual',
@@ -468,15 +465,17 @@ class _ScanScreenState extends State<ScanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: Stack(
-            children: [
-              MobileScanner(
-                controller: _controller,
-                onDetect: _onDetect,
-              ),
+    return CoachTrigger(
+      feature: CoachFeature.scan,
+      child: Column(
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                MobileScanner(
+                  controller: _controller,
+                  onDetect: _onDetect,
+                ),
               // Judul + subjudul layar, di atas pratinjau kamera.
               Positioned(
                 top: 16,
@@ -508,25 +507,31 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                 ),
               ),
-              // Bingkai sudut (elemen pahlawan scan).
-              Center(
-                child: SizedBox(
-                  width: 260,
-                  height: 260,
-                  child: CustomPaint(painter: _CornerPainter()),
-                ),
+              // Scan-bracket corners (Saku motif, shared widget).
+              const Center(
+                child: SakuScanFrame(),
               ),
               Positioned(
                 top: 16,
                 right: 16,
-                child: FloatingActionButton.small(
-                  heroTag: 'torch',
-                  onPressed: () async {
-                    await _controller.toggleTorch();
-                    setState(() => _torchOn = !_torchOn);
-                  },
-                  child: Icon(
-                      _torchOn ? Icons.flash_on : Icons.flash_off),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CoachHelpButton(
+                      feature: CoachFeature.scan,
+                      onDark: true,
+                    ),
+                    const SizedBox(width: 8),
+                    FloatingActionButton.small(
+                      heroTag: 'torch',
+                      onPressed: () async {
+                        await _controller.toggleTorch();
+                        setState(() => _torchOn = !_torchOn);
+                      },
+                      child: Icon(
+                          _torchOn ? Icons.flash_on : Icons.flash_off),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -583,46 +588,7 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
         ),
       ],
+      ),
     );
   }
-}
-
-class _CornerPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.primary
-      ..strokeWidth = 4
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    const len = 32.0;
-    final corners = [
-      [const Offset(0, len), const Offset(0, 0), const Offset(len, 0)],
-      [
-        Offset(size.width - len, 0),
-        Offset(size.width, 0),
-        Offset(size.width, len)
-      ],
-      [
-        Offset(size.width, size.height - len),
-        Offset(size.width, size.height),
-        Offset(size.width, size.height - len)
-      ],
-      [
-        Offset(len, size.height),
-        Offset(0, size.height),
-        Offset(0, size.height - len)
-      ],
-    ];
-    for (final c in corners) {
-      final path = Path()
-        ..moveTo(c[0].dx, c[0].dy)
-        ..lineTo(c[1].dx, c[1].dy)
-        ..lineTo(c[2].dx, c[2].dy);
-      canvas.drawPath(path, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -104,9 +104,13 @@ class SakuMotion {
 /// Animates an IDR number from its previous value to [value].
 ///
 /// * Formats as `Rp 1.500.000` (`.` thousands separator, no decimals).
-/// * Pass a custom [formatter] for other presentations.
+/// * Pass a custom [formatter] for other presentations. Home passes
+///   `formatIdr` with an empty [prefix] so negative remainders render
+///   exactly as `-Rp 1.000`, matching [AppState.displayAmt].
 /// * With Reduce Motion, jumps straight to the final value.
 /// * Only this widget's subtree rebuilds during the animation.
+/// * Hidden amounts are the CALLER's job: render static placeholder
+///   text instead of this widget when amounts are hidden.
 class SakuAnimatedCountUp extends StatefulWidget {
   const SakuAnimatedCountUp({
     super.key,
@@ -199,10 +203,20 @@ class SakuStaggerIn extends StatefulWidget {
 
 class _SakuStaggerInState extends State<SakuStaggerIn> {
   bool _in = false;
+  bool _scheduled = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Scheduled once, here (not initState) because Reduce Motion is
+    // read from MediaQuery, which is not available in initState.
+    // With Reduce Motion the child renders immediately, no timer.
+    if (_scheduled) return;
+    _scheduled = true;
+    if (!SakuMotion.enabled(context)) {
+      _in = true;
+      return;
+    }
     final delay = widget.stagger * widget.index.clamp(0, widget.maxStaggerIndex);
     if (delay == Duration.zero) {
       _in = true;
@@ -384,21 +398,183 @@ class SakuSheet {
   }
 }
 
-/// Light haptics for Saku moments, via [HapticFeedback].
+/// Subtle pocket-flap detail — the recurring Saku motif.
 ///
-/// * [scanSuccess] — a QRIS scan parsed and recorded.
-/// * [limitReached] — a budget / kantong limit was just crossed.
-/// * [unlock] — a Strict Mode / Mode Tegas awareness unlock completed.
-/// * [tap] — lightweight selection feedback for toggles and chips.
+/// A small rounded-bottom tab with a row of stitch dots, like the flap
+/// on a pocket. Rendered in a translucent tint of the surface it sits
+/// on (white on the hero, ink on paper cards) so it reads as texture,
+/// not decoration. Static, no animation, no blur — a cheap shape.
+class SakuPocketFlap extends StatelessWidget {
+  const SakuPocketFlap({
+    super.key,
+    required this.color,
+    required this.stitchColor,
+    this.width = 72,
+  });
+
+  /// Translucent tint of the surface underneath.
+  final Color color;
+
+  /// Stitch dots — a stronger tint of the same surface.
+  final Color stitchColor;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: 14,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppRadii.pocketFlap),
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List<Widget>.generate(
+          5,
+          (_) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Container(
+              width: 2,
+              height: 2,
+              decoration: BoxDecoration(
+                color: stitchColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pocket-shaped card: a standard white card ([LedgerCard] surface,
+/// border, shadow) with a [SakuPocketFlap] pinned at its top centre —
+/// the pocket opening. Used for the Kantongmu card on Home.
+/// Same layout cost as [LedgerCard]; no animation, no blur.
+class SakuPocketCard extends StatelessWidget {
+  const SakuPocketCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: AppColors.borderSoft),
+        boxShadow: AppShadows.soft,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpacing.sm),
+          Center(
+            child: SakuPocketFlap(
+              color: AppColors.ink.withValues(alpha: 0.08),
+              stitchColor: AppColors.ink.withValues(alpha: 0.25),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Scan-bracket corners for the Scan screen: four rounded corner
+/// brackets (QRIS red) framing the camera preview. Static — no pulse,
+/// no animation — so the camera feed stays at 60fps.
+class SakuScanFrame extends StatelessWidget {
+  const SakuScanFrame({
+    super.key,
+    this.size = 260,
+    this.color = AppColors.primary,
+    this.child,
+  });
+
+  final double size;
+  final Color color;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _SakuScanCornerPainter(color: color),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _SakuScanCornerPainter extends CustomPainter {
+  const _SakuScanCornerPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    const len = 36.0;
+    final corners = [
+      [const Offset(0, len), const Offset(0, 0), const Offset(len, 0)],
+      [
+        Offset(size.width - len, 0),
+        Offset(size.width, 0),
+        Offset(size.width, len),
+      ],
+      [
+        Offset(size.width, size.height - len),
+        Offset(size.width, size.height),
+        Offset(size.width, size.height - len),
+      ],
+      [
+        Offset(len, size.height),
+        Offset(0, size.height),
+        Offset(0, size.height - len),
+      ],
+    ];
+    for (final c in corners) {
+      final path = Path()
+        ..moveTo(c[0].dx, c[0].dy)
+        ..lineTo(c[1].dx, c[1].dy)
+        ..lineTo(c[2].dx, c[2].dy);
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) =>
+      oldDelegate is _SakuScanCornerPainter && oldDelegate.color != color;
+}
+/// * [scanSuccess] — medium: a QRIS scan parsed and recorded.
+/// * [limitReached] — heavy: a budget / kantong limit was just crossed.
+/// * [unlock] — light: a Strict Mode / Mode Tegas awareness unlock completed.
+/// * [tap] — selection click for toggles, chips, and the Scan CTA.
 class SakuHaptics {
   SakuHaptics._();
 
   static void scanSuccess() {
-    HapticFeedback.lightImpact();
+    HapticFeedback.mediumImpact();
   }
 
   static void limitReached() {
-    HapticFeedback.lightImpact();
+    HapticFeedback.heavyImpact();
   }
 
   static void unlock() {

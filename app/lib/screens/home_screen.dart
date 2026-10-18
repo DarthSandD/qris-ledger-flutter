@@ -10,8 +10,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../motion.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -68,7 +68,7 @@ class HomeScreen extends StatelessWidget {
         final reduceMotion = _reduceMotion(context);
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding: AppSpacing.screen,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -145,6 +145,15 @@ class HomeScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Pocket flap — the Saku motif, subtle on the hero.
+                          Center(
+                            child: SakuPocketFlap(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              stitchColor:
+                                  Colors.white.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
                           Row(
                             children: [
                               Text(
@@ -174,16 +183,22 @@ class HomeScreen extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          if (reduceMotion)
+                          // Hero number: animated count-up (Saku kit).
+                          // Reduce Motion → static text; hidden amounts →
+                          // static placeholder (never animate the real value).
+                          if (reduceMotion || state.amountsHidden)
                             Text(
                               state.displayAmt(remaining),
                               style: AppType.heroAmount
                                   .copyWith(color: Colors.white),
                             )
                           else
-                            AnimatedAmount(
-                              text: state.displayAmt(remaining),
-                              value: remaining.toDouble(),
+                            SakuAnimatedCountUp(
+                              value: remaining.round(),
+                              prefix: '',
+                              formatter: (v) => formatIdr(v),
+                              style: AppType.heroAmount
+                                  .copyWith(color: Colors.white),
                             ),
                           const SizedBox(height: 10),
                           if (hasSalary) ...[
@@ -251,7 +266,7 @@ class HomeScreen extends StatelessWidget {
                               color: Colors.transparent,
                               child: GestureDetector(
                                 onTap: () {
-                                  HapticFeedback.lightImpact();
+                                  SakuHaptics.tap();
                                   onGoTab(2);
                                 },
                                 child: Container(
@@ -291,7 +306,7 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.section),
               // ---- Hari ini (max 3). Empty states TEACH. ----
               Row(
                 children: [
@@ -312,16 +327,13 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               if (state.transactions.isEmpty)
-                EmptyState(
+                // Empty state TEACHES only — no second Scan CTA here.
+                // The hero's Scan QRIS button is the ONE primary action.
+                const EmptyState(
                   title: 'Belum ada pengeluaran',
                   subtitle: 'Belum ada pengeluaran. Scan QRIS pertama '
                       'kamu, dan Saku akan mencatatnya ke buku kasmu '
                       'otomatis.',
-                  onAction: () {
-                    HapticFeedback.lightImpact();
-                    onGoTab(2);
-                  },
-                  actionLabel: 'Scan QRIS',
                 )
               else if (todayTxs.isEmpty)
                 Text(
@@ -331,8 +343,7 @@ class HomeScreen extends StatelessWidget {
                 )
               else
                 for (int i = 0; i < todayTxs.length; i++)
-                  _MaybeStagger(
-                    reduceMotion: reduceMotion,
+                  SakuStaggerIn(
                     index: i,
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 10),
@@ -381,7 +392,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.section),
               // ---- Kantongmu. ----
               const Text('Kantongmu', style: AppType.sectionTitle),
               const SizedBox(height: 4),
@@ -390,8 +401,9 @@ class HomeScreen extends StatelessWidget {
                 style: AppType.caption.copyWith(color: AppColors.muted),
               ),
               const SizedBox(height: 10),
-              LedgerCard(
-                padding: EdgeInsets.zero,
+              // Pocket card: the Kantongmu rows sit inside a pocket
+              // with a flap at the top — the Saku motif, recurring.
+              SakuPocketCard(
                 child: Column(
                   children: [
                     for (int i = 0; i < statuses.length; i++) ...[
@@ -400,8 +412,7 @@ class HomeScreen extends StatelessWidget {
                             height: 1, color: AppColors.borderSoft),
                       Padding(
                         padding: const EdgeInsets.all(16),
-                        child: _MaybeStagger(
-                          reduceMotion: reduceMotion,
+                        child: SakuStaggerIn(
                           index: i,
                           child: _BucketRow(
                             status: statuses[i],
@@ -421,24 +432,7 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Staggered entrance, skipped entirely when Reduce Motion is on.
-class _MaybeStagger extends StatelessWidget {
-  const _MaybeStagger({
-    required this.reduceMotion,
-    required this.index,
-    required this.child,
-  });
-  final bool reduceMotion;
-  final int index;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (reduceMotion) return child;
-    return StaggerIn(index: index, child: child);
-  }
-}
-
+/// Bucket row: label + meaning + % + bar + spent/limit line.
 class _BucketRow extends StatelessWidget {
   const _BucketRow({required this.status, required this.display});
   final BucketStatus status;

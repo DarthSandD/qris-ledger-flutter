@@ -5,6 +5,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../brand.dart';
+import '../coach.dart';
 import '../native.dart';
 import '../qris_parser.dart';
 import '../services/supabase_service.dart';
@@ -41,6 +43,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _toggleStrict(bool value) async {
+    // Mode Tegas coach first (one sheet at a time), then the toggle.
+    await maybeShowCoach(context, CoachFeature.strict);
+    if (!mounted) return;
     final state = AppState.instance;
     if (!value) {
       // Mematikan butuh alur kesadaran.
@@ -75,6 +80,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _pinDialog() async {
+    // PIN coach first (one sheet at a time), then the PIN dialog.
+    await maybeShowCoach(context, CoachFeature.pin);
+    if (!mounted) return;
     final state = AppState.instance;
     final ctrl = TextEditingController();
     final ok = await showDialog<bool>(
@@ -268,6 +276,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                // Keamanan — brand promise + "Kenapa Aman?" entry point.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppColors.teal.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.shield_outlined,
+                                color: AppColors.teal,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                SakuBrand.headline,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          SakuBrand.knowBeforeGone,
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => openKenapaAman(context),
+                          icon: const Icon(Icons.verified_user_outlined),
+                          label: const Text(KenapaAmanContent.title),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 // Mode Tegas.
                 Card(
                   child: Padding(
@@ -281,6 +335,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               child: Text('Mode Tegas',
                                   style: TextStyle(
                                       fontWeight: FontWeight.bold)),
+                            ),
+                            const CoachHelpButton(
+                              feature: CoachFeature.strict,
+                              compact: true,
                             ),
                             Switch(
                               value: strictEnabled,
@@ -379,8 +437,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('PIN Aplikasi',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text('PIN Aplikasi',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            const CoachHelpButton(
+                              feature: CoachFeature.pin,
+                              compact: true,
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           state.pinSet
@@ -421,30 +490,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Cadangan',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text('Cadangan',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            const CoachHelpButton(
+                              feature: CoachFeature.export,
+                              compact: true,
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             OutlinedButton.icon(
-                              onPressed: () => SharePlus.instance.share(
-                                ShareParams(
-                                  text: state.exportCsv(),
-                                  subject: 'Saku — cadangan CSV',
-                                ),
-                              ),
+                              onPressed: () async {
+                                // Ekspor coach first (one sheet at a
+                                // time), then the share sheet.
+                                await maybeShowCoach(
+                                    context, CoachFeature.export);
+                                if (!context.mounted) return;
+                                SharePlus.instance.share(
+                                  ShareParams(
+                                    text: state.exportCsv(),
+                                    subject: 'Saku — cadangan CSV',
+                                  ),
+                                );
+                              },
                               icon: const Icon(Icons.download),
                               label: const Text('Ekspor CSV'),
                             ),
                             OutlinedButton.icon(
-                              onPressed: () => SharePlus.instance.share(
-                                ShareParams(
-                                  text: state.exportJson(),
-                                  subject: 'Saku — cadangan JSON',
-                                ),
-                              ),
+                              onPressed: () async {
+                                await maybeShowCoach(
+                                    context, CoachFeature.export);
+                                if (!context.mounted) return;
+                                SharePlus.instance.share(
+                                  ShareParams(
+                                    text: state.exportJson(),
+                                    subject: 'Saku — cadangan JSON',
+                                  ),
+                                );
+                              },
                               icon: const Icon(Icons.download),
                               label: const Text('Ekspor JSON'),
                             ),
@@ -467,6 +559,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                // Panduan: replay any per-feature coach on demand.
+                const CoachGuideSection(),
                 const SizedBox(height: 12),
                 // Privasi.
                 const Card(
@@ -493,6 +588,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                // Tentang Saku — brand promises (from brand.dart).
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Tentang Saku',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        const Text(
+                          SakuBrand.fullTagline,
+                          style: TextStyle(color: AppColors.muted),
+                        ),
+                        const SizedBox(height: 12),
+                        for (final promise in SakuBrand.promises)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_outline,
+                                  size: 18,
+                                  color: AppColors.teal,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(promise)),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => openKenapaAman(context),
+                          icon: const Icon(Icons.verified_user_outlined),
+                          label: const Text(KenapaAmanContent.title),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Text(
                   kindToneFooter(),
                   textAlign: TextAlign.center,
@@ -503,6 +640,156 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Opens the "Kenapa Aman?" page. Shared entry point for Settings,
+/// onboarding, and Scan — all link to this same page.
+void openKenapaAman(BuildContext context) {
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      settings: const RouteSettings(name: SakuBrand.kenapaAmanRoute),
+      builder: (_) => const KenapaAmanPage(),
+    ),
+  );
+}
+
+/// "Kenapa Aman?" — trust page (v2.2.0).
+///
+/// 4 trust points with icons + the merchant-mismatch danger line.
+/// Content comes from [KenapaAmanContent] in brand.dart (exact strings).
+/// Semantic states are icon + text (color-blind safe); the danger line
+/// pairs amber + a warning icon + text, never color alone.
+class KenapaAmanPage extends StatelessWidget {
+  const KenapaAmanPage({super.key});
+
+  static const routeName = '/kenapa-aman';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text(KenapaAmanContent.title)),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Header: shield + headline + subtitle.
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.teal.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.shield_outlined,
+                        color: AppColors.teal,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      SakuBrand.headline,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 19),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      KenapaAmanContent.subtitle,
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // 4 trust points.
+            for (final point in KenapaAmanContent.points) ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.teal.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(point.icon, color: AppColors.teal),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              point.title,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              point.body,
+                              style: const TextStyle(
+                                  color: AppColors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            // Merchant-mismatch danger line: amber + icon + text.
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.amber.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                border: Border.all(
+                  color: AppColors.amber.withValues(alpha: 0.45),
+                ),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.amberDark,
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      KenapaAmanContent.dangerLine,
+                      style: TextStyle(
+                        color: AppColors.amberDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              kindToneFooter(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }

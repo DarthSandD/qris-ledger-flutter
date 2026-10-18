@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../coach.dart';
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
@@ -42,6 +43,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
   }
 
   Future<void> _showExportImport() async {
+    // Ekspor coach first (one sheet at a time), then the export sheet.
+    await maybeShowCoach(context, CoachFeature.export);
+    if (!mounted) return;
     final state = AppState.instance;
     await showModalBottomSheet<void>(
       context: context,
@@ -147,28 +151,32 @@ class _LedgerScreenState extends State<LedgerScreen> {
           if (_status != null && t.status != _status) return false;
           return true;
         }).toList();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Riwayat', style: AppType.sectionTitle),
-                        SizedBox(height: 2),
-                        Text(
-                          'Semua pengeluaranmu yang tercatat.',
-                          style: TextStyle(color: AppColors.muted),
-                        ),
-                      ],
+        return CoachTrigger(
+          feature: CoachFeature.riwayat,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Riwayat', style: AppType.sectionTitle),
+                          SizedBox(height: 2),
+                          Text(
+                            'Semua pengeluaranmu yang tercatat.',
+                            style: TextStyle(color: AppColors.muted),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  OutlinedButton.icon(
+                    const CoachHelpButton(feature: CoachFeature.riwayat),
+                    const SizedBox(width: 4),
+                    OutlinedButton.icon(
                     onPressed: _showExportImport,
                     icon: const Icon(Icons.import_export, size: 18),
                     label: const Text('Ekspor & Impor'),
@@ -342,6 +350,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         ),
             ),
           ],
+          ),
         );
       },
     );

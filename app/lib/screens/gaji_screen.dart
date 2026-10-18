@@ -7,6 +7,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../coach.dart';
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
@@ -142,17 +143,32 @@ class _GajiScreenState extends State<GajiScreen> {
           double.tryParse(_goalSavedCtrl.text) ?? 0,
           goalDeadline.isEmpty ? null : goalDeadline,
         );
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Gaji & Kantong', style: AppType.sectionTitle),
-              const SizedBox(height: 2),
-              const Text(
-                'Atur gajimu, lalu bagi ke kantong.',
-                style: TextStyle(color: AppColors.muted),
-              ),
+        return CoachTrigger(
+          feature: CoachFeature.gaji,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Gaji & Kantong', style: AppType.sectionTitle),
+                          SizedBox(height: 2),
+                          Text(
+                            'Atur gajimu, lalu bagi ke kantong.',
+                            style: TextStyle(color: AppColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const CoachHelpButton(feature: CoachFeature.gaji),
+                  ],
+                ),
               const SizedBox(height: 16),
               Card(
                 child: Padding(
@@ -432,7 +448,8 @@ class _GajiScreenState extends State<GajiScreen> {
                 ),
             ],
           ),
-        );
+        ),
+    );
       },
     );
   }
