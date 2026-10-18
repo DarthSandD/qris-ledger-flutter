@@ -32,7 +32,13 @@ class AppState extends ChangeNotifier {
   late Box _strictBox;
   late Box _logBox;
   late Box _metaBox;
-  late SharedPreferences _prefs;
+
+  /// Nullable on purpose: SharedPreferences is used for exactly one flag
+  /// (hideAmounts). If the prefs plugin ever fails (e.g. the 2026-10-18
+  /// Pigeon-JNI / R8 NoSuchMethodError), init falls back to the Hive meta
+  /// box instead of failing app startup.
+  SharedPreferences? _prefs;
+  bool _prefsAvailable = true;
   final _secure = const FlutterSecureStorage();
 
   bool _ready = false;
@@ -58,7 +64,14 @@ class AppState extends ChangeNotifier {
     _strictBox = await Hive.openBox('strict');
     _logBox = await Hive.openBox('strictLogs');
     _metaBox = await Hive.openBox('meta');
-    _prefs = await SharedPreferences.getInstance();
+    try {
+      _prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      // Prefs plugin unavailable — Hive fallback (see _readHideAmounts)
+      // covers the one flag kept there. Never fail startup over this.
+      _prefsAvailable = false;
+      _prefs = null;
+    }
 
     deviceId = (_metaBox.get('deviceId') as String?) ?? '';
     if (deviceId.isEmpty) {
@@ -69,7 +82,7 @@ class AppState extends ChangeNotifier {
     lastSyncMs = (_metaBox.get('lastSyncMs') as int?) ?? 0;
 
     _reloadFromHive();
-    amountsHidden = _prefs.getBool('hideAmounts') ?? false;
+    amountsHidden = _readHideAmounts();
     pinSet = (await _secure.read(key: 'qris_pin_hash')) != null;
     unlockedUntilMs = (_strictBox.get('unlockedUntil') as int?) ?? 0;
 
@@ -220,8 +233,34 @@ class AppState extends ChangeNotifier {
 
   Future<void> toggleHideAmounts() async {
     amountsHidden = !amountsHidden;
-    await _prefs.setBool('hideAmounts', amountsHidden);
+    await _writeHideAmounts(amountsHidden);
     notifyListeners();
+  }
+
+  /// hideAmounts lives in SharedPreferences when the plugin works; falls
+  /// back to the Hive meta box if prefs failed at init or throws at
+  /// read/write time. A prefs failure must never break the app.
+  bool _readHideAmounts() {
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        return _prefs!.getBool('hideAmounts') ?? false;
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    return (_metaBox.get('hideAmounts') as bool?) ?? false;
+  }
+
+  Future<void> _writeHideAmounts(bool value) async {
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        await _prefs!.setBool('hideAmounts', value);
+        return;
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    await _metaBox.put('hideAmounts', value);
   }
 
   String displayAmt(num n) =>

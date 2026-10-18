@@ -44,6 +44,12 @@ android {
             // Signing is configured by the parent at release-build time.
             // No keystore is committed in this repo.
             signingConfig = signingConfigs.getByName("debug")
+            // App ProGuard rules (see proguard-rules.pro): the Flutter Gradle
+            // plugin enables R8 for release builds; these keeps preserve the
+            // Pigeon-JNI surface that R8 would otherwise rename and break
+            // (shared_preferences_android 2.5.0, NoSuchMethodError on
+            // SharedPreferencesApiRegistrar.getAll, 2026-10-18).
+            proguardFiles("proguard-rules.pro")
         }
     }
 }
