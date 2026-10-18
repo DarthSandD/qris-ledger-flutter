@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../format/rupiah.dart';
 import '../models.dart';
 import '../qris_parser.dart';
 import '../services/supabase_service.dart';
@@ -103,7 +104,7 @@ class _AuthGateState extends State<AuthGate> {
       return;
     }
     await AppState.instance.saveSalary(SalaryConfig(
-      salary: double.tryParse(_salaryCtrl.text) ?? 0,
+      salary: parseRupiah(_salaryCtrl.text).toDouble(),
       payday: 1,
       splits: {
         'Needs': v.splits['Needs']!.toInt(),
@@ -135,7 +136,8 @@ class _AuthGateState extends State<AuthGate> {
               const SizedBox(height: 16),
               TextField(
                 controller: _salaryCtrl,
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: const [ThousandSeparatorInputFormatter()],
                 decoration: const InputDecoration(
                     labelText: 'Gaji bersih per bulan (Rp)'),
               ),

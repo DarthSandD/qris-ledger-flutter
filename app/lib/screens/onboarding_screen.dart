@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../format/rupiah.dart';
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
@@ -128,7 +129,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _pager = PageController();
     final s = AppState.instance.salary;
     _salaryCtrl = TextEditingController(
-        text: s.salary > 0 ? s.salary.toInt().toString() : '');
+        text: s.salary > 0 ? formatRupiah(s.salary.toInt()) : '');
     _paydayCtrl = TextEditingController(text: s.payday.toString());
     _needsCtrl =
         TextEditingController(text: (s.splits['Needs'] ?? 50).toString());
@@ -173,7 +174,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finish() async {
     if (_saving) return;
-    final salary = double.tryParse(_salaryCtrl.text) ?? 0;
+    final salary = parseRupiah(_salaryCtrl.text).toDouble();
     final payday = int.tryParse(_paydayCtrl.text) ?? 0;
     final v = validateSplit(_currentSplits());
     if (salary <= 0) {
@@ -394,7 +395,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _salaryForm() {
     final v = validateSplit(_currentSplits());
-    final salary = double.tryParse(_salaryCtrl.text) ?? 0;
+    final salary = parseRupiah(_salaryCtrl.text).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -414,7 +415,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 20),
         TextField(
           controller: _salaryCtrl,
-          keyboardType: TextInputType.number,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: const [ThousandSeparatorInputFormatter()],
           decoration: const InputDecoration(
             labelText: 'Gaji bersih per bulan (Rp)',
           ),

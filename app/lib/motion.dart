@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import 'format/rupiah.dart';
 import 'theme.dart';
 
 /// Spring constants for Saku motion.
@@ -145,16 +146,9 @@ class _SakuAnimatedCountUpState extends State<SakuAnimatedCountUp> {
     if (oldWidget.value != widget.value) _from = oldWidget.value;
   }
 
-  static String _formatIdr(int value) {
-    final negative = value < 0;
-    final digits = value.abs().toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) buf.write('.');
-      buf.write(digits[i]);
-    }
-    return '${negative ? '-' : ''}$buf';
-  }
+  // Default display grouping is the single shared helper (no `Rp`
+  // prefix — the widget's [prefix] supplies it).
+  static String _formatIdr(int value) => formatRupiah(value);
 
   @override
   Widget build(BuildContext context) {

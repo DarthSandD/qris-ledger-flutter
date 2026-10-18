@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../coach.dart';
+import '../format/rupiah.dart';
 import '../models.dart';
 import '../motion.dart';
 import '../qris_parser.dart';
@@ -97,7 +98,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
   void _showConfirm(QrisParsed parsed) {
     final amountCtrl = TextEditingController(
-      text: parsed.amount != null ? parsed.amount!.toInt().toString() : '',
+      text: parsed.amount != null ? formatRupiah(parsed.amount!.toInt()) : '',
     );
     String wallet = wallets.first['name']!;
     String category = cats.first;
@@ -113,7 +114,7 @@ class _ScanScreenState extends State<ScanScreen> {
         return StatefulBuilder(
           builder: (ctx, setSheet) {
             final amount =
-                double.tryParse(amountCtrl.text.replaceAll(',', '')) ?? 0;
+                parseRupiah(amountCtrl.text).toDouble();
             // Penjaga pra-simpan: simulasi mendorong kantong melewati batas.
             String? guard;
             if (amount > 0) {
@@ -189,7 +190,8 @@ class _ScanScreenState extends State<ScanScreen> {
                     TextField(
                       controller: amountCtrl,
                       enabled: !parsed.amountLocked,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: const [ThousandSeparatorInputFormatter()],
                       decoration: InputDecoration(
                         labelText: 'Nominal (Rp)',
                         helperText: parsed.amountLocked
@@ -206,7 +208,7 @@ class _ScanScreenState extends State<ScanScreen> {
                             .map((v) => ActionChip(
                                   label: Text(formatIdr(v)),
                                   onPressed: () {
-                                    amountCtrl.text = v.toString();
+                                    amountCtrl.text = formatRupiah(v);
                                     setSheet(() {});
                                   },
                                 ))
@@ -266,7 +268,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     FilledButton(
                       onPressed: () {
                         final amt =
-                            double.tryParse(amountCtrl.text) ?? 0;
+                            parseRupiah(amountCtrl.text).toDouble();
                         if (amt <= 0) {
                           showToast(context, 'Isi nominal dulu.',
                               isError: true);
@@ -364,7 +366,8 @@ class _ScanScreenState extends State<ScanScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: amountCtrl,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: const [ThousandSeparatorInputFormatter()],
                       decoration: const InputDecoration(
                           labelText: 'Nominal (Rp)'),
                       onChanged: (_) => setSheet(() {}),
@@ -376,7 +379,7 @@ class _ScanScreenState extends State<ScanScreen> {
                           .map((v) => ActionChip(
                                 label: Text(formatIdr(v)),
                                 onPressed: () {
-                                  amountCtrl.text = v.toString();
+                                  amountCtrl.text = formatRupiah(v);
                                   setSheet(() {});
                                 },
                               ))
@@ -420,7 +423,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     FilledButton(
                       onPressed: () {
                         final amt =
-                            double.tryParse(amountCtrl.text) ?? 0;
+                            parseRupiah(amountCtrl.text).toDouble();
                         if (amt <= 0) {
                           showToast(context, 'Isi nominal dulu.',
                               isError: true);
