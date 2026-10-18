@@ -145,11 +145,11 @@ class _ScanScreenState extends State<ScanScreen> {
             }
             return Container(
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.96),
+                color: context.palette.card.withValues(alpha: 0.96),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(AppRadii.sheet),
                 ),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(color: context.palette.glassBorder),
               ),
               padding: EdgeInsets.only(
                 left: 20,
@@ -184,7 +184,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     const SizedBox(height: 4),
                     Text(
                       '${parsed.city} · NMID ${parsed.nmid} · MCC ${parsed.mcc}',
-                      style: const TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: context.palette.muted),
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -254,13 +254,13 @@ class _ScanScreenState extends State<ScanScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.amber.withValues(alpha: 0.15),
+                          color: context.palette.amber.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           guard,
-                          style: const TextStyle(
-                              color: AppColors.amberDark),
+                          style: TextStyle(
+                              color: context.palette.amberDark),
                         ),
                       ),
                     ],
@@ -328,11 +328,11 @@ class _ScanScreenState extends State<ScanScreen> {
           builder: (ctx, setSheet) {
             return Container(
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.96),
+                color: context.palette.card.withValues(alpha: 0.96),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(AppRadii.sheet),
                 ),
-                border: Border.all(color: AppColors.glassBorder),
+                border: Border.all(color: context.palette.glassBorder),
               ),
               padding: EdgeInsets.only(
                 left: 20,
@@ -353,9 +353,9 @@ class _ScanScreenState extends State<ScanScreen> {
                           fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Tanpa scan — isi nominal, kategori, dan dompet.',
-                      style: TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: context.palette.muted),
                     ),
                     const SizedBox(height: 16),
                     TextField(

@@ -189,7 +189,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final svc = SupabaseService.instance;
     return Scaffold(
       appBar: AppBar(
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Pengaturan'),
@@ -198,7 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: AppColors.muted,
+                color: context.palette.muted,
               ),
             ),
           ],
@@ -231,13 +231,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           svc.isConfigured
                               ? (svc.currentUserEmail ?? 'Belum masuk')
                               : 'Hanya lokal — hubungkan Supabase untuk sinkron antar perangkat',
-                          style: const TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.palette.muted),
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Text('Status sinkron: ',
-                                style: TextStyle(color: AppColors.muted)),
+                            Text('Status sinkron: ',
+                                style: TextStyle(color: context.palette.muted)),
                             Text(_syncLabel(),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600)),
@@ -288,12 +288,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: AppColors.teal.withValues(alpha: 0.12),
+                                color: context.palette.teal.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.shield_outlined,
-                                color: AppColors.teal,
+                                color: context.palette.tealDark,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -307,9 +307,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           SakuBrand.knowBeforeGone,
-                          style: TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.palette.muted),
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
@@ -321,6 +321,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                // Tampilan — Terang / Gelap / Ikuti Sistem (v2.3.0).
+                const TampilanSection(),
                 const SizedBox(height: 12),
                 // Mode Tegas.
                 Card(
@@ -346,11 +349,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ],
                         ),
-                        const Text(
+                        Text(
                           'Saku mengunci aplikasi dompet saat kantong sudah habis — '
                           'buka kunci dengan jeda + kalimat kesadaran.',
                           style: TextStyle(
-                              color: AppColors.muted, fontSize: 12),
+                              color: context.palette.muted, fontSize: 12),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -358,16 +361,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: lock.locked
-                                ? AppColors.primary
-                                : AppColors.teal,
+                                ? context.palette.primaryDark
+                                : context.palette.tealDark,
                           ),
                         ),
                         Text(
                           'Pemblokiran di perangkat: ${nativeActive ? 'AKTIF' : 'TIDAK AKTIF'}'
                           ' (Usage Access: ${_usageGranted ? 'diberikan' : 'belum'} · '
                           'Overlay: ${_overlayGranted ? 'diberikan' : 'belum'})',
-                          style: const TextStyle(
-                              color: AppColors.muted, fontSize: 12),
+                          style: TextStyle(
+                              color: context.palette.muted, fontSize: 12),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -420,8 +423,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 DateTime.fromMillisecondsSinceEpoch(log.ts)
                                     .toString()
                                     .substring(0, 16),
-                                style: const TextStyle(
-                                    color: AppColors.muted, fontSize: 11),
+                                style: TextStyle(
+                                    color: context.palette.muted, fontSize: 11),
                               ),
                             ),
                         ],
@@ -455,7 +458,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           state.pinSet
                               ? 'PIN aktif (hash SHA-256, hanya di perangkat).'
                               : 'Belum ada PIN.',
-                          style: const TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.palette.muted),
                         ),
                         const SizedBox(height: 8),
                         Row(
@@ -550,7 +553,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               icon: const Icon(Icons.delete_forever),
                               label: const Text('Hapus semua'),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.primary,
+                                foregroundColor: context.palette.primaryDark,
                               ),
                             ),
                           ],
@@ -564,7 +567,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const CoachGuideSection(),
                 const SizedBox(height: 12),
                 // Privasi.
-                const Card(
+                Card(
                   child: Padding(
                     padding: EdgeInsets.all(16),
                     child: Column(
@@ -581,7 +584,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           '• Data sinkron milik akunmu sendiri (RLS Supabase). '
                           'Kamu bisa mematikan Mode Tegas kapan pun lewat alur kesadaran, '
                           'atau lewat Pengaturan sistem (cabut Usage Access / Overlay).',
-                          style: TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.palette.muted),
                         ),
                       ],
                     ),
@@ -598,9 +601,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Text('Tentang Saku',
                             style: TextStyle(fontWeight: FontWeight.bold)),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           SakuBrand.fullTagline,
-                          style: TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.palette.muted),
                         ),
                         const SizedBox(height: 12),
                         for (final promise in SakuBrand.promises)
@@ -609,10 +612,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.check_circle_outline,
                                   size: 18,
-                                  color: AppColors.teal,
+                                  color: context.palette.tealDark,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(child: Text(promise)),
@@ -633,8 +636,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Text(
                   kindToneFooter(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.muted, fontSize: 12),
+                  style: TextStyle(
+                      color: context.palette.muted, fontSize: 12),
                 ),
               ],
             ),
@@ -686,12 +689,12 @@ class KenapaAmanPage extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.teal.withValues(alpha: 0.12),
+                        color: context.palette.teal.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.shield_outlined,
-                        color: AppColors.teal,
+                        color: context.palette.tealDark,
                         size: 28,
                       ),
                     ),
@@ -702,9 +705,9 @@ class KenapaAmanPage extends StatelessWidget {
                           fontWeight: FontWeight.w800, fontSize: 19),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       KenapaAmanContent.subtitle,
-                      style: TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: context.palette.muted),
                     ),
                   ],
                 ),
@@ -722,10 +725,10 @@ class KenapaAmanPage extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.teal.withValues(alpha: 0.12),
+                          color: context.palette.teal.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(point.icon, color: AppColors.teal),
+                        child: Icon(point.icon, color: context.palette.tealDark),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -740,8 +743,8 @@ class KenapaAmanPage extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               point.body,
-                              style: const TextStyle(
-                                  color: AppColors.muted),
+                              style: TextStyle(
+                                  color: context.palette.muted),
                             ),
                           ],
                         ),
@@ -756,25 +759,25 @@ class KenapaAmanPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.amber.withValues(alpha: 0.14),
+                color: context.palette.amber.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(AppRadii.card),
                 border: Border.all(
-                  color: AppColors.amber.withValues(alpha: 0.45),
+                  color: context.palette.amber.withValues(alpha: 0.45),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     Icons.warning_amber_rounded,
-                    color: AppColors.amberDark,
+                    color: context.palette.amberDark,
                   ),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       KenapaAmanContent.dangerLine,
                       style: TextStyle(
-                        color: AppColors.amberDark,
+                        color: context.palette.amberDark,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -786,8 +789,127 @@ class KenapaAmanPage extends StatelessWidget {
             Text(
               kindToneFooter(),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+              style: TextStyle(color: context.palette.muted, fontSize: 12),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings → Tampilan (v2.3.0): Terang / Gelap / Ikuti Sistem.
+///
+/// The picker's state lives in [AppThemeController] (single source of
+/// truth); this widget only renders it and forwards taps. The whole app
+/// re-themes immediately because every MaterialApp listens to the
+/// controller. No coach: theme is not one of the 8 coached features.
+class TampilanSection extends StatelessWidget {
+  const TampilanSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return ListenableBuilder(
+      listenable: AppThemeController.instance,
+      builder: (context, _) {
+        final current = AppThemeController.instance.mode;
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tampilan',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(
+                  'Terang untuk siang, Gelap untuk malam, atau ikuti sistem.',
+                  style: TextStyle(color: palette.muted),
+                ),
+                const SizedBox(height: 12),
+                for (final mode in AppThemeMode.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _TampilanOption(
+                      mode: mode,
+                      selected: mode == current,
+                      onTap: () async {
+                        await AppThemeController.instance.setMode(mode);
+                        if (context.mounted) {
+                          showToast(context, 'Tampilan: ${mode.label}.');
+                        }
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TampilanOption extends StatelessWidget {
+  const _TampilanOption({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+  final AppThemeMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final icon = switch (mode) {
+      AppThemeMode.light => Icons.light_mode_outlined,
+      AppThemeMode.dark => Icons.dark_mode_outlined,
+      AppThemeMode.system => Icons.brightness_auto_outlined,
+    };
+    final subtitle = switch (mode) {
+      AppThemeMode.light => 'Latar terang, seperti kertas.',
+      AppThemeMode.dark => 'Latar gelap, nyaman di malam hari.',
+      AppThemeMode.system => 'Mengikuti pengaturan perangkat.',
+    };
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? palette.teal.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? palette.teal : palette.border,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon,
+                color: selected ? palette.tealDark : palette.muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    mode.label,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: palette.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              Icon(Icons.check_circle_rounded, color: palette.tealDark),
           ],
         ),
       ),

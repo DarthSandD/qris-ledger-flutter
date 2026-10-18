@@ -250,7 +250,7 @@ class SakuSheetHandle extends StatelessWidget {
         width: 40,
         height: 5,
         decoration: BoxDecoration(
-          color: AppColors.border,
+          color: context.palette.border,
           borderRadius: BorderRadius.circular(999),
         ),
       ),
@@ -269,9 +269,9 @@ class SakuSheetContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(
+      decoration: BoxDecoration(
+        color: context.palette.card,
+        borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadii.sheet),
         ),
       ),
@@ -361,9 +361,9 @@ class SakuSheet {
         snap: true,
         snapSizes: const [0.5, 0.92],
         builder: (scrollCtx, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(
+          decoration: BoxDecoration(
+            color: context.palette.card,
+            borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppRadii.sheet),
             ),
           ),
@@ -459,9 +459,9 @@ class SakuPocketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.card,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.borderSoft),
+        border: Border.all(color: context.palette.borderSoft),
         boxShadow: AppShadows.soft,
       ),
       child: Column(
@@ -471,8 +471,8 @@ class SakuPocketCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Center(
             child: SakuPocketFlap(
-              color: AppColors.ink.withValues(alpha: 0.08),
-              stitchColor: AppColors.ink.withValues(alpha: 0.25),
+              color: context.palette.ink.withValues(alpha: 0.08),
+              stitchColor: context.palette.ink.withValues(alpha: 0.25),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -490,12 +490,14 @@ class SakuScanFrame extends StatelessWidget {
   const SakuScanFrame({
     super.key,
     this.size = 260,
-    this.color = AppColors.primary,
+    this.color,
     this.child,
   });
 
   final double size;
-  final Color color;
+
+  /// Null = resolve from `context.palette` (theme-aware).
+  final Color? color;
   final Widget? child;
 
   @override
@@ -504,7 +506,8 @@ class SakuScanFrame extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _SakuScanCornerPainter(color: color),
+        painter: _SakuScanCornerPainter(
+            color: color ?? context.palette.primary),
         child: child,
       ),
     );

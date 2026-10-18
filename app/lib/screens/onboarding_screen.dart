@@ -222,7 +222,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final reduceMotion = MediaQuery.of(context).accessibleNavigation ||
         MediaQuery.of(context).disableAnimations;
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.palette.paper,
       body: SafeArea(
         child: Column(
           children: [
@@ -235,9 +235,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.ink, AppColors.violet],
-                      ),
+                      gradient: context.palette.logoGradient,
                       borderRadius: BorderRadius.circular(9),
                     ),
                     alignment: Alignment.center,
@@ -306,8 +304,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           height: 8,
                           decoration: BoxDecoration(
                             color: i == _page
-                                ? AppColors.primary
-                                : AppColors.border,
+                                ? context.palette.primary
+                                : context.palette.border,
                             borderRadius: BorderRadius.circular(999),
                           ),
                         ),
@@ -334,7 +332,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Text(
                       'Bisa diubah kapan saja dari Gaji.',
                       style: AppType.caption
-                          .copyWith(color: AppColors.muted),
+                          .copyWith(color: context.palette.muted),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -358,7 +356,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             height: 120,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.violet.withValues(alpha: 0.12),
+              color: context.palette.violet.withValues(alpha: 0.12),
             ),
             alignment: Alignment.center,
             child: Container(
@@ -369,7 +367,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 color: Colors.white,
               ),
               alignment: Alignment.center,
-              child: Icon(p.icon, size: 40, color: AppColors.primary),
+              child: Icon(p.icon, size: 40, color: context.palette.primary),
             ),
           ),
           const SizedBox(height: 32),
@@ -385,7 +383,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 10),
           Text(
             p.subtitle,
-            style: AppType.body.copyWith(color: AppColors.muted),
+            style: AppType.body.copyWith(color: context.palette.muted),
             textAlign: TextAlign.center,
           ),
         ],
@@ -410,7 +408,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 8),
         Text(
           'Satu kali saja — Saku menghitung sisa & kantongmu dari sini.',
-          style: AppType.body.copyWith(color: AppColors.muted),
+          style: AppType.body.copyWith(color: context.palette.muted),
         ),
         const SizedBox(height: 20),
         TextField(
@@ -478,7 +476,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   '${_bucketMeanings[b]} · '
                   '${AppState.instance.displayAmt(salary * (v.splits[b] ?? 0) / 100)}',
                   style: AppType.caption
-                      .copyWith(color: AppColors.muted),
+                      .copyWith(color: context.palette.muted),
                 ),
               ],
             ),
@@ -487,7 +485,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           'Total: ${v.sum % 1 == 0 ? v.sum.toInt() : v.sum}%'
           '${v.valid ? ' ✓' : ' — harus 100% untuk disimpan'}',
           style: TextStyle(
-            color: v.valid ? AppColors.teal : AppColors.primary,
+            color: v.valid ? context.palette.tealDark : context.palette.primaryDark,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -511,16 +509,16 @@ class _PresetPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: active ? AppColors.ink : Colors.white,
+          color: active ? context.palette.ink : context.palette.card,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: active ? AppColors.ink : AppColors.border,
+            color: active ? context.palette.ink : context.palette.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? Colors.white : AppColors.ink,
+            color: active ? context.palette.onInk : context.palette.ink,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),

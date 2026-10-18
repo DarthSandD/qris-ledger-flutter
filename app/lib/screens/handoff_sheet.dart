@@ -153,11 +153,11 @@ class _HandoffSheetState extends State<HandoffSheet> {
     final walletLabel = _walletLabel(tx.wallet);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: context.palette.card.withValues(alpha: 0.96),
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadii.sheet),
         ),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(color: context.palette.glassBorder),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: SingleChildScrollView(
@@ -180,9 +180,9 @@ class _HandoffSheetState extends State<HandoffSheet> {
               ],
             ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               'Pilih dompetmu untuk menyelesaikan pembayaran. Ketuk salah satu — Saku akan minta konfirmasi sebelum membuka apa pun.',
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 14),
             Row(
@@ -200,7 +200,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
                       ),
                       Text(
                         '${state.displayAmt(tx.amount)} · $walletLabel',
-                        style: const TextStyle(color: AppColors.muted),
+                        style: TextStyle(color: context.palette.muted),
                       ),
                     ],
                   ),
@@ -213,6 +213,8 @@ class _HandoffSheetState extends State<HandoffSheet> {
               Center(
                 child: Container(
                   padding: const EdgeInsets.all(12),
+                  // QR quiet zone: stays white in both themes —
+                  // scanners need the white border to read the code.
                   color: Colors.white,
                   child: QrImageView(
                     data: widget.payload!,
@@ -221,10 +223,10 @@ class _HandoffSheetState extends State<HandoffSheet> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Tunjukkan QR ini ke kasir / pindai dari aplikasi dompetmu.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
+                style: TextStyle(color: context.palette.muted, fontSize: 12),
               ),
               const SizedBox(height: 12),
             ],
@@ -237,14 +239,14 @@ class _HandoffSheetState extends State<HandoffSheet> {
             const SizedBox(height: 8),
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.palette.border),
                 borderRadius: BorderRadius.circular(AppRadii.row),
               ),
               child: Column(
                 children: [
                   for (var i = 0; i < wallets.length; i++) ...[
                     if (i > 0)
-                      const Divider(height: 1, color: AppColors.border),
+                      Divider(height: 1, color: context.palette.border),
                     Material(
                       color: Colors.transparent,
                       child: ListTile(
@@ -300,7 +302,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
                 Expanded(
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.teal,
+                      backgroundColor: context.palette.teal,
                     ),
                     onPressed: tx.status == 'Paid'
                         ? null
@@ -326,20 +328,20 @@ class _HandoffSheetState extends State<HandoffSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Saku tidak pernah mengirim uang sendiri.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.muted,
+                color: context.palette.muted,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Kode QRIS tidak pernah disimpan atau dikirim ke server.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted, fontSize: 11),
+              style: TextStyle(color: context.palette.muted, fontSize: 11),
             ),
           ],
         ),

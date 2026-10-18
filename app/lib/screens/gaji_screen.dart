@@ -154,7 +154,7 @@ class _GajiScreenState extends State<GajiScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -162,7 +162,7 @@ class _GajiScreenState extends State<GajiScreen> {
                           SizedBox(height: 2),
                           Text(
                             'Atur gajimu, lalu bagi ke kantong.',
-                            style: TextStyle(color: AppColors.muted),
+                            style: TextStyle(color: context.palette.muted),
                           ),
                         ],
                       ),
@@ -268,7 +268,7 @@ class _GajiScreenState extends State<GajiScreen> {
                         'Total: ${v.sum % 1 == 0 ? v.sum.toInt() : v.sum}%'
                         '${v.valid ? ' ✓' : ' — harus 100% untuk disimpan'}',
                         style: TextStyle(
-                          color: v.valid ? AppColors.teal : AppColors.primary,
+                          color: v.valid ? context.palette.tealDark : context.palette.primaryDark,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -276,7 +276,7 @@ class _GajiScreenState extends State<GajiScreen> {
                       for (final b in limitBuckets)
                         Text(
                           '${_bucketLabel(b)}: ${state.displayAmt(salary * (v.splits[b] ?? 0) / 100)}',
-                          style: const TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: context.palette.muted),
                         ),
                       const SizedBox(height: 8),
                       for (final b in limitBuckets)
@@ -284,8 +284,8 @@ class _GajiScreenState extends State<GajiScreen> {
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(
                             '• ${_bucketLabel(b)} — ${_bucketMeanings[b]}',
-                            style: const TextStyle(
-                                color: AppColors.muted, fontSize: 12),
+                            style: TextStyle(
+                                color: context.palette.muted, fontSize: 12),
                           ),
                         ),
                     ],
@@ -335,8 +335,8 @@ class _GajiScreenState extends State<GajiScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Perlu disisihkan: ${state.displayAmt(needMonthly)}/bulan',
-                        style: const TextStyle(
-                            color: AppColors.muted),
+                        style: TextStyle(
+                            color: context.palette.muted),
                       ),
                     ],
                   ),
@@ -362,8 +362,8 @@ class _GajiScreenState extends State<GajiScreen> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: ranked[i].status == 'over'
-                              ? AppColors.primary.withValues(alpha: 0.10)
-                              : AppColors.amber.withValues(alpha: 0.14),
+                              ? context.palette.primary.withValues(alpha: 0.10)
+                              : context.palette.amber.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -377,8 +377,8 @@ class _GajiScreenState extends State<GajiScreen> {
                                   'hampir sampai.',
                           style: TextStyle(
                             color: ranked[i].status == 'over'
-                                ? AppColors.primaryDark
-                                : AppColors.amberDark,
+                                ? context.palette.primaryDark
+                                : context.palette.amberDark,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -387,8 +387,8 @@ class _GajiScreenState extends State<GajiScreen> {
                   ),
                 Text(
                   kindToneFooter(),
-                  style: const TextStyle(
-                      color: AppColors.muted, fontSize: 12),
+                  style: TextStyle(
+                      color: context.palette.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -420,8 +420,8 @@ class _GajiScreenState extends State<GajiScreen> {
                             const SizedBox(height: 4),
                             Text(
                               _bucketMeanings[statuses[i].bucket] ?? '',
-                              style: const TextStyle(
-                                  color: AppColors.muted, fontSize: 12),
+                              style: TextStyle(
+                                  color: context.palette.muted, fontSize: 12),
                             ),
                             const SizedBox(height: 10),
                             GradientBar(
@@ -431,10 +431,10 @@ class _GajiScreenState extends State<GajiScreen> {
                                       100)
                                   .clamp(0.0, 1.0),
                               color: statuses[i].status == 'over'
-                                  ? AppColors.primary
+                                  ? context.palette.primary
                                   : statuses[i].status == 'warning'
-                                      ? AppColors.amber
-                                      : AppColors.teal,
+                                      ? context.palette.amber
+                                      : context.palette.teal,
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -442,7 +442,7 @@ class _GajiScreenState extends State<GajiScreen> {
                                   ? 'Target disisihkan: ${state.displayAmt(statuses[i].limit)}'
                                   : 'Terpakai ${state.displayAmt(statuses[i].spent)} dari ${state.displayAmt(statuses[i].limit)} · sisa ${state.displayAmt(statuses[i].remaining)}',
                               style:
-                                  const TextStyle(color: AppColors.muted),
+                                  TextStyle(color: context.palette.muted),
                             ),
                           ],
                         ),
@@ -476,16 +476,16 @@ class _PresetPill extends StatelessWidget {
         curve: AppMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: active ? AppColors.ink : Colors.white,
+          color: active ? context.palette.ink : context.palette.card,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: active ? AppColors.ink : AppColors.border,
+            color: active ? context.palette.ink : context.palette.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? Colors.white : AppColors.ink,
+            color: active ? context.palette.onInk : context.palette.ink,
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),

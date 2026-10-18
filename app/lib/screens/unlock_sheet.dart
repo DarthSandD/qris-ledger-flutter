@@ -80,11 +80,11 @@ class _UnlockSheetState extends State<UnlockSheet> {
     final canConfirm = _secondsLeft == 0;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: context.palette.card.withValues(alpha: 0.96),
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadii.sheet),
         ),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(color: context.palette.glassBorder),
       ),
       padding: EdgeInsets.only(
         left: 20,
@@ -102,7 +102,7 @@ class _UnlockSheetState extends State<UnlockSheet> {
                 width: 40,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: context.palette.border,
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -113,23 +113,23 @@ class _UnlockSheetState extends State<UnlockSheet> {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               'Jeda sebentar, lalu tulis kalimat kesadaranmu.',
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Jeda kesadaran 10 detik. Ketik kalimat berikut persis sama '
               '(peka huruf besar/kecil) untuk lanjut.',
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.paper,
+                color: context.palette.paper,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.palette.border),
               ),
               child: Text(
                 widget.expectedSentence,
@@ -193,7 +193,7 @@ class _UnlockSheetState extends State<UnlockSheet> {
             Text(
               kindToneFooter(),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+              style: TextStyle(color: context.palette.muted, fontSize: 12),
             ),
           ],
         ),

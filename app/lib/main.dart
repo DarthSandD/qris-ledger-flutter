@@ -26,6 +26,17 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Cold start: read the saved theme mode BEFORE the first frame, so a
+  // saved dark mode never flashes light. Bounded + swallow-all: a hung
+  // prefs plugin must never stall startup (falls back to system).
+  AppThemeMode initial = AppThemeMode.system;
+  try {
+    initial = await AppThemeController.loadInitial()
+        .timeout(const Duration(seconds: 2));
+  } catch (_) {
+    // System default below.
+  }
+  AppThemeController.instance.seed(initial);
   // Show a loading shell FIRST so the engine always draws a first frame,
   // even if init below throws or hangs. Never leave the user on black.
   runApp(const BootstrapApp());
@@ -66,6 +77,9 @@ class _BootstrapAppState extends State<BootstrapApp> {
       // still fails closed on a genuine hang; the loading shell shows
       // meanwhile and the error screen + Retry still appear on failure.
       await AppState.instance.init().timeout(const Duration(seconds: 60));
+      // Re-read the saved theme now that Hive/SharedPreferences are
+      // ready (covers prefs that were unavailable at cold start).
+      await AppThemeController.instance.init();
       if (mounted) setState(() => _ready = true);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -74,21 +88,33 @@ class _BootstrapAppState extends State<BootstrapApp> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) {
-      return MaterialApp(
-        title: 'Saku',
-        theme: appTheme,
-        home: _InitErrorScreen(error: _error!, onRetry: _init),
-      );
-    }
-    if (!_ready) {
-      return MaterialApp(
-        title: 'Saku',
-        theme: appTheme,
-        home: const _LoadingScreen(),
-      );
-    }
-    return const QrisLedgerApp();
+    // Rebuilds the whole MaterialApp when the theme mode changes, so
+    // a toggle in Settings re-themes every screen immediately.
+    return ListenableBuilder(
+      listenable: AppThemeController.instance,
+      builder: (context, _) {
+        final themeMode = AppThemeController.instance.flutterThemeMode;
+        if (_error != null) {
+          return MaterialApp(
+            title: 'Saku',
+            theme: appTheme,
+            darkTheme: appDarkTheme,
+            themeMode: themeMode,
+            home: _InitErrorScreen(error: _error!, onRetry: _init),
+          );
+        }
+        if (!_ready) {
+          return MaterialApp(
+            title: 'Saku',
+            theme: appTheme,
+            darkTheme: appDarkTheme,
+            themeMode: themeMode,
+            home: const _LoadingScreen(),
+          );
+        }
+        return const QrisLedgerApp();
+      },
+    );
   }
 }
 
@@ -98,8 +124,8 @@ class _LoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: AppColors.paper,
+    return Scaffold(
+      backgroundColor: context.palette.paper,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -108,11 +134,11 @@ class _LoadingScreen extends StatelessWidget {
                 style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.ink)),
+                    color: context.palette.ink)),
             SizedBox(height: 16),
-            CircularProgressIndicator(color: AppColors.primary),
+            CircularProgressIndicator(color: context.palette.primary),
             SizedBox(height: 12),
-            Text('Memuat…', style: TextStyle(color: AppColors.muted)),
+            Text('Memuat…', style: TextStyle(color: context.palette.muted)),
           ],
         ),
       ),
@@ -129,7 +155,7 @@ class _InitErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.palette.paper,
       appBar: AppBar(title: const Text('Saku')),
       body: Padding(
         padding: const EdgeInsets.all(24),
@@ -141,7 +167,7 @@ class _InitErrorScreen extends StatelessWidget {
                 style: TextStyle(
                     fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            Text(error, style: const TextStyle(color: AppColors.muted)),
+            Text(error, style: TextStyle(color: context.palette.muted)),
             const SizedBox(height: 24),
             FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
           ],
@@ -194,39 +220,56 @@ class _QrisLedgerAppState extends State<QrisLedgerApp> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_authed) {
-      return MaterialApp(
-        title: 'Saku',
-        theme: appTheme,
-        home: AuthGate(onDone: () => setState(() => _authed = true)),
-      );
-    }
-    // First run: show onboarding before Home. Returning users skip it.
-    if (_onboardingDone == null) {
-      return MaterialApp(
-        title: 'Saku',
-        theme: appTheme,
-        home: const Scaffold(
-          backgroundColor: AppColors.paper,
-          body: Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
-        ),
-      );
-    }
-    if (!_onboardingDone!) {
-      return MaterialApp(
-        title: 'Saku',
-        theme: appTheme,
-        home: OnboardingScreen(
-          onDone: () => setState(() => _onboardingDone = true),
-        ),
-      );
-    }
-    return MaterialApp(
-      title: 'Saku',
-      theme: appTheme,
-      home: const HomeShell(),
+    // Rebuilds the whole MaterialApp when the theme mode changes, so
+    // a toggle in Settings re-themes every screen immediately.
+    return ListenableBuilder(
+      listenable: AppThemeController.instance,
+      builder: (context, _) {
+        final themeMode = AppThemeController.instance.flutterThemeMode;
+        if (!_authed) {
+          return MaterialApp(
+            title: 'Saku',
+            theme: appTheme,
+            darkTheme: appDarkTheme,
+            themeMode: themeMode,
+            home: AuthGate(onDone: () => setState(() => _authed = true)),
+          );
+        }
+        // First run: show onboarding before Home. Returning users skip it.
+        if (_onboardingDone == null) {
+          return MaterialApp(
+            title: 'Saku',
+            theme: appTheme,
+            darkTheme: appDarkTheme,
+            themeMode: themeMode,
+            home: Scaffold(
+              backgroundColor: context.palette.paper,
+              body: Center(
+                child: CircularProgressIndicator(
+                    color: context.palette.primary),
+              ),
+            ),
+          );
+        }
+        if (!_onboardingDone!) {
+          return MaterialApp(
+            title: 'Saku',
+            theme: appTheme,
+            darkTheme: appDarkTheme,
+            themeMode: themeMode,
+            home: OnboardingScreen(
+              onDone: () => setState(() => _onboardingDone = true),
+            ),
+          );
+        }
+        return MaterialApp(
+          title: 'Saku',
+          theme: appTheme,
+          darkTheme: appDarkTheme,
+          themeMode: themeMode,
+          home: const HomeShell(),
+        );
+      },
     );
   }
 }
@@ -289,9 +332,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppColors.ink, AppColors.violet],
-                    ),
+                    gradient: context.palette.logoGradient,
                     borderRadius: BorderRadius.circular(9),
                   ),
                   alignment: Alignment.center,
@@ -305,7 +346,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -321,7 +362,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ],
@@ -334,7 +375,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: AppColors.teal.withValues(alpha: 0.12),
+                    color: context.palette.teal.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Row(
@@ -342,18 +383,18 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(
-                          color: AppColors.teal,
+                        decoration: BoxDecoration(
+                          color: context.palette.teal,
                           shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         _syncText(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.tealDark,
+                          color: context.palette.tealDark,
                         ),
                       ),
                     ],
@@ -370,13 +411,13 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: AppColors.ink.withValues(alpha: 0.08),
+                      color: context.palette.ink.withValues(alpha: 0.08),
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_rounded,
-                      color: AppColors.ink,
+                      color: context.palette.ink,
                       size: 21,
                     ),
                   ),
@@ -394,16 +435,16 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
-                        color: AppColors.amber.withValues(alpha: 0.14),
+                        color: context.palette.amber.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Mode lokal — hubungkan Supabase untuk sinkron antar perangkat',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.amberDark,
+                          color: context.palette.amberDark,
                         ),
                       ),
                     ),
@@ -452,7 +493,7 @@ class _GlassCapsuleNav extends StatelessWidget {
   final double fabScale;
   final void Function(int) onSelect;
 
-  Widget _item(int index, IconData icon, String label) {
+  Widget _item(BuildContext context, int index, IconData icon, String label) {
     final active = selected == index;
     return Expanded(
       child: GestureDetector(
@@ -464,7 +505,7 @@ class _GlassCapsuleNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? AppColors.ink.withValues(alpha: 0.08)
+                ? context.palette.ink.withValues(alpha: 0.08)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
@@ -474,7 +515,7 @@ class _GlassCapsuleNav extends StatelessWidget {
               Icon(
                 icon,
                 size: 24,
-                color: active ? AppColors.ink : AppColors.muted,
+                color: active ? context.palette.ink : context.palette.muted,
               ),
               const SizedBox(height: 2),
               Text(
@@ -482,7 +523,7 @@ class _GlassCapsuleNav extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                  color: active ? AppColors.ink : AppColors.muted,
+                  color: active ? context.palette.ink : context.palette.muted,
                 ),
               ),
             ],
@@ -502,15 +543,15 @@ class _GlassCapsuleNav extends StatelessWidget {
           height: 72,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.78),
+            color: context.palette.card.withValues(alpha: 0.78),
             borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: AppColors.glassBorder, width: 1),
+            border: Border.all(color: context.palette.glassBorder, width: 1),
             boxShadow: AppShadows.nav,
           ),
           child: Row(
             children: [
-              _item(0, Icons.home_rounded, 'Beranda'),
-              _item(1, Icons.receipt_long_rounded, 'Riwayat'),
+              _item(context, 0, Icons.home_rounded, 'Beranda'),
+              _item(context, 1, Icons.receipt_long_rounded, 'Riwayat'),
               // Center Scan FAB.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -524,7 +565,7 @@ class _GlassCapsuleNav extends StatelessWidget {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
+                        color: context.palette.primary,
                         shape: BoxShape.circle,
                         boxShadow: AppShadows.fab,
                       ),
@@ -537,8 +578,8 @@ class _GlassCapsuleNav extends StatelessWidget {
                   ),
                 ),
               ),
-              _item(3, Icons.pie_chart_rounded, 'Ringkasan'),
-              _item(4, Icons.account_balance_wallet_rounded, 'Gaji'),
+              _item(context, 3, Icons.pie_chart_rounded, 'Ringkasan'),
+              _item(context, 4, Icons.account_balance_wallet_rounded, 'Gaji'),
             ],
           ),
         ),

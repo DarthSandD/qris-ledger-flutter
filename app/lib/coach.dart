@@ -376,11 +376,11 @@ class CoachSheet extends StatelessWidget {
     final content = coachContents[feature]!;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: context.palette.card.withValues(alpha: 0.96),
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadii.sheet),
         ),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(color: context.palette.glassBorder),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: SafeArea(
@@ -395,7 +395,7 @@ class CoachSheet extends StatelessWidget {
                   width: 40,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: context.palette.border,
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -407,13 +407,13 @@ class CoachSheet extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.10),
+                      color: context.palette.primary.withValues(alpha: 0.10),
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
                     child: Icon(
                       content.icon,
-                      color: AppColors.primary,
+                      color: context.palette.primaryDark,
                       size: 24,
                     ),
                   ),
@@ -433,8 +433,8 @@ class CoachSheet extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   content.tagline!,
-                  style: const TextStyle(
-                    color: AppColors.muted,
+                  style: TextStyle(
+                    color: context.palette.muted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -492,7 +492,7 @@ class _CoachLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: AppColors.tealDark),
+        Icon(icon, size: 20, color: context.palette.tealDark),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -636,9 +636,9 @@ class CoachGuideSection extends StatelessWidget {
             const Text('Panduan',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Pelajari lagi tiap fitur, kapan saja.',
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 8),
             for (final feature in CoachFeature.values)
@@ -646,13 +646,13 @@ class CoachGuideSection extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   coachContents[feature]!.icon,
-                  color: AppColors.primary,
+                  color: context.palette.primaryDark,
                 ),
                 title: Text(coachContents[feature]!.title),
                 subtitle: Text(coachContents[feature]!.what),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right_rounded,
-                  color: AppColors.muted,
+                  color: context.palette.muted,
                 ),
                 onTap: () {
                   unawaited(CoachPresenter.show(context, feature));
