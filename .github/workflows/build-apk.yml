@@ -146,7 +146,15 @@ jobs:
           arch: x86_64
           target: default
           profile: Nexus 5X
-          ram-size: 4096M
+          # RAM (2026-10-21, Run 39493118895): with disk freed, KVM on
+          # and SwiftShader GL, the emulator process STILL vanished
+          # about a minute after Home rendered (port 5554 refused).
+          # Every death tonight, build and smoke alike, is the biggest
+          # process on the host disappearing silently - the OOM-killer
+          # signature on oversubscribed runners. A 4GB AVD on a 7GB
+          # host is the fattest target; 2048M is ample for API 30 and
+          # this app, and far less attractive to the killer.
+          ram-size: 2048M
           disable-animations: true
           # GPU (2026-10-21, Run 39488239968): with KVM on, boot took 41s and
           # onboarding rendered, then the emulator PROCESS died (port 5554
