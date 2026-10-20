@@ -153,10 +153,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
         }).toList();
         return CoachTrigger(
           feature: CoachFeature.riwayat,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +203,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
                   ],
                 ),
               ),
-            Padding(
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Column(
                 children: [
@@ -271,9 +273,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 ],
               ),
             ),
-            Expanded(
-              child: all.isEmpty
-                  ? Center(
+              ),
+            if (all.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(16),
                         child: EmptyState(
@@ -290,9 +294,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
                           },
                         ),
                       ),
-                    )
-                  : filtered.isEmpty
-                      ? Center(
+                    ),
+              )
+            else if (filtered.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -308,12 +315,14 @@ class _LedgerScreenState extends State<LedgerScreen> {
                               ),
                             ],
                           ),
-                        )
-                      : ListView.builder(
-                          padding:
-                              const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          itemCount: filtered.length,
-                          itemBuilder: (ctx, i) {
+                        ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (ctx, i) {
                             final tx = filtered[i];
                             return _motion(
                               i,
@@ -366,9 +375,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
                                 ),
                               ),
                             );
-                          },
-                        ),
-            ),
+                    },
+                    childCount: filtered.length,
+                  ),
+                ),
+              ),
           ],
           ),
         );
