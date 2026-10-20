@@ -147,9 +147,23 @@ i=1
 while [ "$i" -le 36 ]; do
   sleep 5
   rm -f /tmp/window_dump.xml
-  timeout 20 adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
-  timeout 20 adb pull /sdcard/window_dump.xml /tmp/window_dump.xml >/dev/null 2>&1 || true
+  timeout 45 adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+  timeout 45 adb pull /sdcard/window_dump.xml /tmp/window_dump.xml >/dev/null 2>&1 || true
   if [ ! -f /tmp/window_dump.xml ]; then
+    # TRANSPORT RECOVERY (2026-10-21, Run 39467135855 attempts 1-4): the
+    # device was proven alive mid-loop by successful dumps (onboarding
+    # rendered, Lewati tapped), then 3 consecutive dump failures at the
+    # old 20s timeout killed the run. Under load the adb transport drops
+    # while the device lives. Before counting a strike, try to recover
+    # the transport and probe liveness; only a device that does not
+    # answer the probe counts as dead. PASS condition unchanged.
+    adb reconnect >/dev/null 2>&1 || true
+    timeout 15 adb wait-for-device >/dev/null 2>&1 || true
+    if timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
+      echo "attempt $i: adb dump/pull failed but device answers - transport hiccup, not counted dead"
+      i=$((i + 1))
+      continue
+    fi
     dead=$((dead + 1))
     echo "attempt $i: adb dump/pull failed ($dead/3) — device may be gone"
     if [ "$dead" -ge 3 ]; then
