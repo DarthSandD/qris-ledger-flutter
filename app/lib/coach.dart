@@ -102,7 +102,7 @@ const Map<CoachFeature, CoachContent> coachContents = {
     title: 'Ringkasan',
     icon: Icons.pie_chart_rounded,
     what: 'Lihat pengeluaranmu per kategori, 7 hari terakhir, dan per dompet.',
-    why: 'Angkanya saja, tanpa dinilai.',
+    why: 'Angkanya saja, tanpa penilaian.',
     how: 'Buka Ringkasan kapan saja buat lihat angkanya.',
   ),
   CoachFeature.gaji: CoachContent(
@@ -130,14 +130,14 @@ const Map<CoachFeature, CoachContent> coachContents = {
     title: 'PIN',
     icon: Icons.pin_rounded,
     what: 'Kunci Saku pakai PIN, biar cuma kamu yang bisa buka.',
-    why: 'Kuncinya lokal, cuma di HP-mu.',
+    why: 'Kuncinya lokal, hanya di HP-mu.',
     how: 'Buat PIN 4–6 digit di Pengaturan. Saku tidak menyimpan PIN aslimu.',
   ),
   CoachFeature.export: CoachContent(
     title: 'Ekspor',
     icon: Icons.download_rounded,
     what: 'Cadangkan datamu jadi file CSV atau JSON.',
-    why: 'Datamu, pegang sendiri.',
+    why: 'Datamu, file-mu, pegang sendiri.',
     how: 'Dari Riwayat atau Pengaturan, tap Ekspor, lalu simpan atau kirim file-nya.',
   ),
 };

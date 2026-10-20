@@ -225,14 +225,18 @@ class HomeScreen extends StatelessWidget {
                                     size: 15,
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    onTrack
-                                        ? 'Sesuai jalur'
-                                        : 'Hati-hati',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
+                                  Flexible(
+                                    child: Text(
+                                      onTrack
+                                          ? 'Sesuai jalur'
+                                          : 'Hati-hati',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -287,13 +291,18 @@ class HomeScreen extends StatelessWidget {
                                       Icon(Icons.qr_code_scanner_rounded,
                                           color: Colors.white, size: 22),
                                       SizedBox(width: 10),
-                                      Text(
-                                        'Scan QRIS',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.2,
+                                      Flexible(
+                                        child: Text(
+                                          'Scan QRIS',
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.2,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -315,14 +324,19 @@ class HomeScreen extends StatelessWidget {
                   const Expanded(
                     child: Text('Hari ini', style: AppType.sectionTitle),
                   ),
-                  GestureDetector(
-                    onTap: () => onGoTab(1),
-                    child: Text(
-                      'Lihat semua →',
-                      style: TextStyle(
-                        color: context.palette.primaryDark,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                  Flexible(
+                    child: GestureDetector(
+                      onTap: () => onGoTab(1),
+                      child: Text(
+                        'Lihat semua →',
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.palette.primaryDark,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ),
@@ -355,6 +369,7 @@ class HomeScreen extends StatelessWidget {
                             Avatar(name: todayTxs[i].merchant),
                             const SizedBox(width: 12),
                             Expanded(
+                              flex: 3,
                               child: Column(
                                 crossAxisAlignment:
                                     CrossAxisAlignment.start,
@@ -383,11 +398,17 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              state.displayAmt(todayTxs[i].amount),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
+                            Flexible(
+                              flex: 2,
+                              child: Text(
+                                state.displayAmt(todayTxs[i].amount),
+                                textAlign: TextAlign.end,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                ),
                               ),
                             ),
                           ],

@@ -158,32 +158,51 @@ class _LedgerScreenState extends State<LedgerScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Riwayat', style: AppType.sectionTitle),
+                              SizedBox(height: 2),
+                              Text(
+                                'Semua pengeluaran yang sudah kamu catat.',
+                                style:
+                                    TextStyle(color: context.palette.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const CoachHelpButton(
+                            feature: CoachFeature.riwayat),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _showExportImport,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Riwayat', style: AppType.sectionTitle),
-                          SizedBox(height: 2),
-                          Text(
-                            'Semua pengeluaran yang sudah kamu catat.',
-                            style: TextStyle(color: context.palette.muted),
+                          Icon(Icons.import_export, size: 18),
+                          SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Ekspor & Impor',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const CoachHelpButton(feature: CoachFeature.riwayat),
-                    const SizedBox(width: 4),
-                    OutlinedButton.icon(
-                    onPressed: _showExportImport,
-                    icon: const Icon(Icons.import_export, size: 18),
-                    label: const Text('Ekspor & Impor'),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Column(
