@@ -18,6 +18,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # DISK (2026-10-21): four builds tonight died SILENTLY mid-task at
+      # :connectivity_plus:verifyReleaseResources (log stops mid-line,
+      # no error) - the signature of the process being killed under
+      # resource pressure. The smoke job already frees disk; the build
+      # job never did. Print headroom and drop preinstalled bulk this
+      # build never uses (dotnet, preinstalled NDK versions; the
+      # workflow installs its own NDK below). Build inputs unchanged.
+      - name: Free disk space (build job)
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk/26.1.10909125 /usr/local/lib/android/sdk/ndk/27.0.12077973.bak || true
+          df -h /
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
