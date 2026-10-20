@@ -81,6 +81,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      # DISK HEADROOM (2026-10-21): on tree 35fe846 this job failed ONLY
+      # at the emulator step, after install + launch + onboarding render
+      # + Lewati tap, with the runner at "Free space left: 92 MB" right
+      # before adb lost the device. Zero app crash signatures in the
+      # full logs: the GitHub runner is disk-starved and the emulator
+      # dies of it. So free space BEFORE the emulator starts.
+      # android MUST stay false: the action's default (true) deletes the
+      # Android SDK the emulator runner needs. tool-cache is safe to
+      # drop here: this job compiles nothing (the build job produced
+      # the APK) and the emulator's Java ships in the base image.
+      - name: Free disk space (emulator died of runner disk pressure)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          large-packages: true
+          docker-images: true
+          android: false
+          dotnet: false
+          haskell: false
+          swap-storage: false
+
       - name: Check out repo (smoke-test script lives here)
         uses: actions/checkout@v4
 
@@ -89,21 +110,6 @@ jobs:
         with:
           name: qris-ledger-apk
           path: apk
-
-      # KVM (2026-10-21, Run 39476988374): the emulator log warned
-      # "x86_64 emulation may not work without hardware acceleration",
-      # boot took 303s in pure software emulation, and the package
-      # service never answered installs (3/3 failed) - the run died
-      # before the app was even installed. Earlier flaky runs show the
-      # same signature (multi-minute boots, wedged system services).
-      # GitHub runners expose /dev/kvm but the runner user needs the
-      # udev rule from the android-emulator-runner docs to use it.
-      # This changes only the environment, never the pass bar.
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
 
       - name: Emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
