@@ -135,7 +135,14 @@ jobs:
           profile: Nexus 5X
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu auto -noaudio -no-boot-anim -camera-back none
+          # GPU (2026-10-21, Run 39488239968): with KVM on, boot took 41s and
+          # onboarding rendered, then the emulator PROCESS died (port 5554
+          # refused connections at teardown) within a few UI dumps of
+          # Home rendering. -gpu auto picks gfxstream/Vulkan on these
+          # hosts; Flutter Home is the first GPU-heavy screen. Software
+          # GL (swiftshader) removes the host GPU path entirely; CPU stays
+          # KVM-accelerated. Pass bar unchanged.
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # SINGLE LINE ON PURPOSE: the runner executes the `script:` block
           # line by line (each line its own `sh -c`), so a multi-line `for`
           # loop dies with "expecting done". The real logic lives in
