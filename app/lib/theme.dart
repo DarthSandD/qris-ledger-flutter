@@ -1589,4 +1589,4 @@ void showToast(BuildContext context, String message, {bool isError = false}) {
 
 /// Kind, factual over-budget line. Never shaming.
 String kindToneFooter() =>
-    'Kamu yang memutuskan — aplikasi hanya menunjukkan hitungannya.';
+    'Keputusan tetap milikmu. Saku hanya menunjukkan angkanya.';

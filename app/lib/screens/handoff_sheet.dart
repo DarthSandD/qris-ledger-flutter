@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../coach.dart';
+import '../handoff_launch.dart';
 import '../models.dart';
 import '../motion.dart';
 import '../native.dart';
@@ -83,7 +84,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
     if (pkg.isEmpty) {
       showToast(
         context,
-        'Dompet ini belum punya tujuan buka aplikasi — pilih dompet/bank lain, atau buka manual.',
+        'Dompet ini belum bisa dibuka dari Saku. Pilih dompet atau bank lain, atau buka sendiri dari layar utama.',
         isError: true,
       );
       return;
@@ -117,7 +118,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
     if (state.strictLockedNow) {
       showToast(
         context,
-        'Mode Tegas mengunci Buka Aplikasi — buka kunci dulu dengan jeda kesadaran.',
+        'Mode Tegas lagi mengunci tombol ini. Buka kuncinya dulu, pakai jeda dan kalimatnya.',
         isError: true,
       );
       final lock = state.strictLock();
@@ -137,14 +138,43 @@ class _HandoffSheetState extends State<HandoffSheet> {
       }
     }
     // Langkah 3 — HANYA di sini intent buka aplikasi dipanggil.
-    final opened = await NativeBridge.openApp(pkg);
+    // Keputusan app-vs-store ada di decideHandoffLaunch: Play Store
+    // hanya dibuka bila aplikasi YAKIN tidak terpasang.
+    final installed = await NativeBridge.isAppInstalled(pkg);
     if (!mounted) return;
-    showToast(
-      context,
-      opened
-          ? 'Membuka $label…'
-          : 'Jika aplikasi tidak terbuka, buka manual $label lalu tempel kode atau pindai QR yang ditampilkan.',
-    );
+    final action =
+        decideHandoffLaunch(packageName: pkg, installed: installed);
+    final manualMsg =
+        'Kalau $label tidak terbuka, buka sendiri dari layar utama, lalu tempel kode bayarnya atau pindai QR di atas.';
+    if (action == HandoffLaunchAction.openStore) {
+      final store = await NativeBridge.openStoreListing(pkg);
+      if (!mounted) return;
+      showToast(
+        context,
+        store
+            ? '$label belum terpasang — membuka halaman Play Store-nya.'
+            : manualMsg,
+        isError: !store,
+      );
+      return;
+    }
+    var opened = await NativeBridge.openApp(pkg);
+    if (!opened) {
+      // Aplikasi tidak mau terbuka (intent gagal / pemeriksaan tadi
+      // tidak tersedia): cadangan terakhir adalah halaman Play Store.
+      // Di titik ini status terpasangnya TIDAK pasti, jadi pesannya
+      // netral — jangan mengklaim "belum terpasang".
+      opened = await NativeBridge.openStoreListing(pkg);
+      if (!mounted) return;
+      showToast(
+        context,
+        opened ? 'Membuka halaman Play Store $label.' : manualMsg,
+        isError: !opened,
+      );
+      return;
+    }
+    if (!mounted) return;
+    showToast(context, 'Membuka $label…');
   }
 
   @override
@@ -181,7 +211,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
             ),
             const SizedBox(height: 2),
             Text(
-              'Pilih dompetmu untuk menyelesaikan pembayaran. Ketuk salah satu — Saku akan minta konfirmasi sebelum membuka apa pun.',
+              'Pilih dompet buat bayar. Sebelum dompetnya dibuka, Saku tanya dulu ke kamu.',
               style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 14),
@@ -224,7 +254,7 @@ class _HandoffSheetState extends State<HandoffSheet> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Tunjukkan QR ini ke kasir / pindai dari aplikasi dompetmu.',
+                'Tunjukkan QR ini ke kasir, atau pindai dari aplikasi dompetmu.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: context.palette.muted, fontSize: 12),
               ),

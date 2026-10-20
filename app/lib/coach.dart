@@ -86,30 +86,30 @@ const Map<CoachFeature, CoachContent> coachContents = {
   CoachFeature.scan: CoachContent(
     title: 'Scan QRIS',
     icon: Icons.qr_code_scanner_rounded,
-    what: 'Periksa + Catat — kenali pengeluaranmu sebelum membayar.',
+    what: 'Cek dulu pengeluaranmu sebelum bayar, lalu catat.',
     why: 'Saku tidak membayar, kamu yang bayar di dompetmu.',
-    how: 'Scan QRIS, periksa nominalnya, lalu simpan sebagai Menunggu.',
+    how: 'Scan QRIS, cek nominalnya, lalu simpan sebagai Menunggu.',
     tagline: 'Scan untuk tahu. Scan untuk lindungi.',
   ),
   CoachFeature.riwayat: CoachContent(
     title: 'Riwayat',
     icon: Icons.receipt_long_rounded,
-    what: 'Semua catatanmu tersimpan di sini, rapi dan bisa dicari.',
-    why: 'Semua catatanmu, hapus kapan saja.',
-    how: 'Cari, filter, tandai lunas, atau hapus dari menu tiap catatan.',
+    what: 'Semua catatanmu ada di sini. Tinggal cari kalau perlu.',
+    why: 'Catatanmu, hapus kapan saja.',
+    how: 'Cari, saring, tandai lunas, atau hapus dari menu tiap catatan.',
   ),
   CoachFeature.ringkasan: CoachContent(
     title: 'Ringkasan',
     icon: Icons.pie_chart_rounded,
-    what: 'Polamu dalam satu pandangan: per kategori, 7 hari, dan per dompet.',
-    why: 'Polamu, tanpa penilaian.',
-    how: 'Buka Ringkasan kapan saja untuk melihat hitungannya.',
+    what: 'Lihat pengeluaranmu per kategori, 7 hari terakhir, dan per dompet.',
+    why: 'Angkanya saja, tanpa dinilai.',
+    how: 'Buka Ringkasan kapan saja buat lihat angkanya.',
   ),
   CoachFeature.gaji: CoachContent(
     title: 'Gaji & Kantong',
     icon: Icons.account_balance_wallet_rounded,
     what: 'Bagi gajimu ke kantong Kebutuhan, Keinginan, dan Tabungan.',
-    why: 'Aturanmu sendiri — ubah kapan saja.',
+    why: 'Aturanmu sendiri, ubah kapan saja.',
     how: 'Isi gaji, atur pembagian sampai total 100%, lalu simpan.',
   ),
   CoachFeature.strict: CoachContent(
@@ -117,28 +117,28 @@ const Map<CoachFeature, CoachContent> coachContents = {
     icon: Icons.lock_outline_rounded,
     what: 'Saku mengingatkan saat kantong mendekati batasnya.',
     why: 'Mengunci dompet saat kantong habis — kamu yang buka dengan kesadaran.',
-    how: 'Aktifkan di Pengaturan; buka kunci dengan jeda + kalimat kesadaran.',
+    how: 'Aktifkan di Pengaturan. Buat buka, tunggu jedanya lalu ketik kalimat kesadaranmu.',
   ),
   CoachFeature.handoff: CoachContent(
     title: 'Bayar dengan…',
     icon: Icons.open_in_new_rounded,
-    what: 'Selesaikan pembayaran di dompetmu sendiri.',
+    what: 'Bayarnya tetap di dompetmu sendiri.',
     why: 'Kamu tap Kirim — Saku tidak pernah kirim sendiri.',
-    how: 'Tap Kirim ke dompetmu, bayar di sana, lalu kembali dan tandai lunas.',
+    how: 'Buka dompetmu dari sini, bayar di sana, balik lagi, tandai lunas.',
   ),
   CoachFeature.pin: CoachContent(
     title: 'PIN',
     icon: Icons.pin_rounded,
-    what: 'Kunci Saku dengan PIN supaya hanya kamu yang membukanya.',
-    why: 'Kunci lokal, hanya di HP-mu.',
-    how: 'Buat PIN 4–6 digit di Pengaturan; Saku hanya menyimpan hash-nya.',
+    what: 'Kunci Saku pakai PIN, biar cuma kamu yang bisa buka.',
+    why: 'Kuncinya lokal, cuma di HP-mu.',
+    how: 'Buat PIN 4–6 digit di Pengaturan. Saku tidak menyimpan PIN aslimu.',
   ),
   CoachFeature.export: CoachContent(
     title: 'Ekspor',
     icon: Icons.download_rounded,
-    what: 'Simpan cadangan datamu sebagai CSV atau JSON.',
-    why: 'Datamu, file-mu.',
-    how: 'Dari Riwayat atau Pengaturan, tap Ekspor lalu simpan atau bagikan file-nya.',
+    what: 'Cadangkan datamu jadi file CSV atau JSON.',
+    why: 'Datamu, pegang sendiri.',
+    how: 'Dari Riwayat atau Pengaturan, tap Ekspor, lalu simpan atau kirim file-nya.',
   ),
 };
 
@@ -516,7 +516,7 @@ class _CoachLine extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// "?" replay button: "Pelajari fitur ini". Force-shows the coach.
+// "?" replay button: "Cara pakai fitur ini". Force-shows the coach.
 // ---------------------------------------------------------------------------
 
 class CoachHelpButton extends StatelessWidget {
@@ -533,7 +533,7 @@ class CoachHelpButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final button = IconButton(
-      tooltip: 'Pelajari fitur ini',
+      tooltip: 'Cara pakai fitur ini',
       icon: Icon(
         Icons.help_outline_rounded,
         size: compact ? 20 : 22,
@@ -637,7 +637,7 @@ class CoachGuideSection extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text(
-              'Pelajari lagi tiap fitur, kapan saja.',
+              'Lihat lagi penjelasan tiap fitur, kapan saja.',
               style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 8),

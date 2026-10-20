@@ -158,8 +158,8 @@ END $$;
 -- ---------------------------------------------------------------------------
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'touch_updated_at') THEN
-    RAISE EXCEPTION 'missing function touch_updated_at';
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'touch_updated_at') THEN
+    RAISE EXCEPTION 'touch_updated_at must be absent (removed in 2026-10-20 timestamp reconciliation)';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'handle_new_user') THEN
     RAISE EXCEPTION 'missing function handle_new_user';
@@ -181,7 +181,7 @@ BEGIN
   BEGIN
     INSERT INTO public.transactions
       (user_id, ts, merchant, amount, category, status)
-    VALUES ('11111111-1111-1111-1111-111111111111', now(), 'Test', 1000, 'Food', 'Bogus');
+    VALUES ('11111111-1111-1111-1111-111111111111', (extract(epoch from now()) * 1000)::bigint, 'Test', 1000, 'Food', 'Bogus');
     RAISE EXCEPTION 'invalid status was ACCEPTED but must be rejected';
   EXCEPTION WHEN check_violation THEN
     RAISE NOTICE 'PASS: invalid status rejected (check_violation)';
@@ -189,7 +189,7 @@ BEGIN
   BEGIN
     INSERT INTO public.transactions
       (user_id, ts, merchant, amount, category, status)
-    VALUES ('11111111-1111-1111-1111-111111111111', now(), 'Test', -1, 'Food', 'Paid');
+    VALUES ('11111111-1111-1111-1111-111111111111', (extract(epoch from now()) * 1000)::bigint, 'Test', -1, 'Food', 'Paid');
     RAISE EXCEPTION 'negative amount was ACCEPTED but must be rejected';
   EXCEPTION WHEN check_violation THEN
     RAISE NOTICE 'PASS: negative amount rejected (check_violation)';

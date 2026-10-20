@@ -2,8 +2,8 @@
 ///
 /// 3 intro pages (one job each) + salary setup BEFORE Home:
 ///   1) Scan QRIS sekali
-///   2) Catat otomatis
-///   3) Tetap dalam gajimu
+///   2) Langsung tercatat
+///   3) Jaga gajimu
 ///   4) Salary setup (gaji + tanggal gajian 1–31 + split presets/custom,
 ///      must sum 100%, one plain-language line per bucket).
 ///
@@ -76,19 +76,19 @@ const _introPages = [
   _IntroPage(
     icon: Icons.qr_code_scanner_rounded,
     title: 'Scan QRIS sekali',
-    subtitle: 'Scan sekali, tanpa scan kedua. Saku membaca nominal '
-        'dan tokonya untukmu.',
+    subtitle: 'Cukup sekali scan. Saku langsung baca nominal '
+        'dan nama tokonya.',
   ),
   _IntroPage(
     icon: Icons.receipt_long_rounded,
-    title: 'Catat otomatis',
-    subtitle: 'Tercatat ke buku kasmu otomatis — tanpa tulis manual.',
+    title: 'Langsung tercatat',
+    subtitle: 'Langsung masuk ke catatanmu, tanpa kamu catat sendiri.',
   ),
   _IntroPage(
     icon: Icons.favorite_rounded,
-    title: 'Tetap dalam gajimu',
-    subtitle: 'Saku mengingatkan, tidak pernah menghakimi. '
-        'Kamu yang memutuskan.',
+    title: 'Jaga gajimu',
+    subtitle: 'Saku cuma mengingatkan, tidak menghakimi. '
+        'Keputusan tetap di kamu.',
   ),
 ];
 
@@ -101,7 +101,7 @@ const _bucketLabels = {
 const _bucketMeanings = {
   'Needs': 'Tagihan & belanja pokok',
   'Wants': 'Jajan & hiburan',
-  'Savings': 'Dana yang diamankan dulu',
+  'Savings': 'Disisihkan dari awal',
 };
 
 class OnboardingScreen extends StatefulWidget {
@@ -178,7 +178,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final payday = int.tryParse(_paydayCtrl.text) ?? 0;
     final v = validateSplit(_currentSplits());
     if (salary <= 0) {
-      showToast(context, 'Isi gajimu dulu ya — boleh perkiraan.',
+      showToast(context, 'Isi gajimu dulu ya. Perkiraan juga boleh.',
           isError: true);
       return;
     }
@@ -407,7 +407,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Satu kali saja — Saku menghitung sisa & kantongmu dari sini.',
+          'Isi sekali saja. Dari sini Saku hitung sisa dan kantongmu.',
           style: AppType.body.copyWith(color: context.palette.muted),
         ),
         const SizedBox(height: 20),

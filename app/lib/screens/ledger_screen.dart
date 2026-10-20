@@ -168,7 +168,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                           Text('Riwayat', style: AppType.sectionTitle),
                           SizedBox(height: 2),
                           Text(
-                            'Semua pengeluaranmu yang tercatat.',
+                            'Semua pengeluaran yang sudah kamu catat.',
                             style: TextStyle(color: context.palette.muted),
                           ),
                         ],
@@ -260,7 +260,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         child: EmptyState(
                           title: 'Belum ada pengeluaran',
                           subtitle:
-                              'Scan QRIS pertama kamu untuk mencatat pengeluaran.',
+                              'Scan QRIS pertamamu, nanti tercatat di sini.',
                           actionLabel: 'Scan QRIS',
                           onAction: () {
                             Navigator.of(context).push(
@@ -304,11 +304,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
                                   title: Text(tx.merchant,
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w600)),
-                                  subtitle: Row(
+                                  subtitle: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
                                     children: [
                                       CategoryPill(
                                           category: tx.category),
-                                      const SizedBox(width: 6),
                                       StatusPill(status: tx.status),
                                     ],
                                   ),

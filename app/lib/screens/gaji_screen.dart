@@ -24,7 +24,7 @@ const _bucketMeanings = {
   'Needs':
       'Kebutuhan hidup: tagihan, belanja, transport, kesehatan, pendidikan.',
   'Wants': 'Keinginan: makanan & minuman, hiburan, lainnya.',
-  'Savings': 'Tabungan: target yang disisihkan, bukan pengeluaran.',
+  'Savings': 'Tabungan: uang yang disisihkan, bukan buat dibelanjakan.',
 };
 
 String _bucketLabel(String bucket) => _bucketLabels[bucket] ?? bucket;
@@ -161,7 +161,7 @@ class _GajiScreenState extends State<GajiScreen> {
                           Text('Gaji & Kantong', style: AppType.sectionTitle),
                           SizedBox(height: 2),
                           Text(
-                            'Atur gajimu, lalu bagi ke kantong.',
+                            'Isi gajimu, lalu bagi ke kantong-kantong ini.',
                             style: TextStyle(color: context.palette.muted),
                           ),
                         ],
@@ -371,10 +371,10 @@ class _GajiScreenState extends State<GajiScreen> {
                               ? '${_bucketLabel(ranked[i].bucket)} sudah lewat '
                                   '${state.displayAmt(ranked[i].over)} dari batas '
                                   'bulan ini (${ranked[i].pct.round()}%). '
-                                  'Tidak apa-apa — kamu bisa atur ulang pembagiannya.'
+                                  'Tidak apa-apa. Pembagiannya bisa kamu ubah.'
                               : '${_bucketLabel(ranked[i].bucket)} sudah '
-                                  '${ranked[i].pct.round()}% dari batas bulan ini — '
-                                  'hampir sampai.',
+                                  '${ranked[i].pct.round()}% dari batas bulan ini. '
+                                  'Sedikit lagi.',
                           style: TextStyle(
                             color: ranked[i].status == 'over'
                                 ? context.palette.primaryDark

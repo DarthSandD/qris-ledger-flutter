@@ -65,7 +65,7 @@ class _AuthGateState extends State<AuthGate> {
     }
     if (_isSignUp) {
       showToast(context,
-          'Akun dibuat. Cek email untuk verifikasi (jika diminta), lalu atur gaji.');
+          'Akunmu jadi. Cek email kalau ada verifikasi, lalu atur gajimu.');
     }
     final state = AppState.instance;
     if (state.salary.salary <= 0) {
@@ -130,7 +130,7 @@ class _AuthGateState extends State<AuthGate> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Satu langkah lagi: bagi gajimu supaya batas bulanan bisa dihitung.',
+                'Tinggal satu langkah: bagi gajimu, biar Saku bisa hitung batas bulananmu.',
                 style: TextStyle(color: context.palette.muted),
               ),
               const SizedBox(height: 16),
@@ -197,7 +197,7 @@ class _AuthGateState extends State<AuthGate> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Akunmu sendiri — datamu terisolasi per akun (RLS). '
+              'Akunmu sendiri, datamu cuma bisa kamu buka. '
               'Tanpa login bank, tanpa auto-pay.',
               style: TextStyle(color: context.palette.muted),
             ),
@@ -228,7 +228,7 @@ class _AuthGateState extends State<AuthGate> {
             ),
             TextButton(
               onPressed: _reset,
-              child: const Text('Lupa password — kirim email reset'),
+              child: const Text('Lupa password? Kirim email reset'),
             ),
           ],
         ),

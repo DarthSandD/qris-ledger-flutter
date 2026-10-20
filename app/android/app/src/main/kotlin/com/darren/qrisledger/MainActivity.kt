@@ -28,8 +28,9 @@ import org.json.JSONObject
 
 /**
  * MethodChannel 'qris_ledger_native':
- *  openApp, openUsageSettings, openOverlaySettings, isUsageGranted,
- *  isOverlayGranted, updateStrictState, startStrictService, stopStrictService.
+ *  openApp, isAppInstalled, openStoreListing, openUsageSettings,
+ *  openOverlaySettings, isUsageGranted, isOverlayGranted, updateStrictState,
+ *  startStrictService, stopStrictService.
  *
  * Strict state is stored in SharedPreferences "qris_strict"
  * (enabled, overBuckets, unlockedUntil) and consumed by StrictWatchService.
@@ -45,6 +46,14 @@ class MainActivity : FlutterActivity() {
                     "openApp" -> {
                         val pkg = call.argument<String>("package") ?: ""
                         result.success(openApp(pkg))
+                    }
+                    "isAppInstalled" -> {
+                        val pkg = call.argument<String>("package") ?: ""
+                        result.success(isAppInstalled(pkg))
+                    }
+                    "openStoreListing" -> {
+                        val pkg = call.argument<String>("package") ?: ""
+                        result.success(openStoreListing(pkg))
                     }
                     "openUsageSettings" -> {
                         try {
@@ -95,6 +104,15 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    /**
+     * Open the app itself. Returns true ONLY when the app's own launch
+     * intent was started. The Play Store is NOT opened from here: on
+     * Android 11+ getLaunchIntentForPackage() returns null for installed
+     * apps the manifest cannot see (no <queries> declaration), and the
+     * old market:// fallback turned that detection failure into
+     * "always open the Store". Absence is decided by isAppInstalled()
+     * and the Store is opened only through openStoreListing().
+     */
     private fun openApp(pkg: String): Boolean {
         if (pkg.isEmpty()) return false
         return try {
@@ -104,16 +122,48 @@ class MainActivity : FlutterActivity() {
                 startActivity(intent)
                 true
             } else {
-                // Fallback: open the Play Store listing.
-                val market = Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("market://details?id=$pkg")
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(market)
-                true
+                false
             }
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /** True when [pkg] is installed. Reliable on Android 11+ because the
+     * manifest declares every handoff target in <queries>. */
+    private fun isAppInstalled(pkg: String): Boolean {
+        if (pkg.isEmpty()) return false
+        return try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Open the Play Store listing for [pkg] (market app first, web as
+     * backup). Called ONLY when the app is known to be absent. */
+    private fun openStoreListing(pkg: String): Boolean {
+        if (pkg.isEmpty()) return false
+        return try {
+            val market = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("market://details?id=$pkg")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(market)
+            true
+        } catch (_: Exception) {
+            try {
+                val web = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=$pkg")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(web)
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 

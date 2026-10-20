@@ -439,7 +439,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        'Mode lokal — hubungkan Supabase untuk sinkron antar perangkat',
+                        'Mode lokal. Hubungkan Supabase untuk sinkron antar perangkat.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,

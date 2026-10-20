@@ -79,7 +79,7 @@ class InsightsScreen extends StatelessWidget {
                         Text('Ringkasan', style: AppType.sectionTitle),
                         SizedBox(height: 2),
                         Text(
-                          'Pola pengeluaranmu dalam satu pandangan.',
+                          'Pengeluaranmu diringkas di sini: per kategori, 7 hari terakhir, dan per dompet.',
                           style: TextStyle(color: context.palette.muted),
                         ),
                       ],

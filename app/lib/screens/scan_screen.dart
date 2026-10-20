@@ -73,7 +73,7 @@ class _ScanScreenState extends State<ScanScreen> {
       _handling = false;
       showToast(
         context,
-        'CRC TIDAK VALID — jangan bayar dari QR ini',
+        'Kode QR ini tidak valid. Jangan bayar pakai QR ini.',
         isError: true,
       );
       return;
@@ -128,7 +128,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   final newPct = newSpent / st.limit * 100;
                   final over = newSpent - st.limit;
                   guard =
-                      'Ini akan mendorong $bucket ke ${newPct.round()}% (lewat ${formatIdr(over)}). Tetap simpan?';
+                      'Simpan ini bikin $bucket naik ke ${newPct.round()}% (lewat ${formatIdr(over)}). Tetap simpan?';
                 }
               }
             }
@@ -195,8 +195,8 @@ class _ScanScreenState extends State<ScanScreen> {
                       decoration: InputDecoration(
                         labelText: 'Nominal (Rp)',
                         helperText: parsed.amountLocked
-                            ? 'Nominal terkunci dari QR (dinamis)'
-                            : 'QR statis — isi nominal sendiri',
+                            ? 'Nominal dari QR, tidak bisa diubah'
+                            : 'QR ini tidak ada nominalnya, isi sendiri ya',
                       ),
                       onChanged: (_) => setSheet(() {}),
                     ),
@@ -354,7 +354,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Tanpa scan — isi nominal, kategori, dan dompet.',
+                      'Isi sendiri: nominal, kategori, dan dompet.',
                       style: TextStyle(color: context.palette.muted),
                     ),
                     const SizedBox(height: 16),

@@ -14,6 +14,25 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Android 11+ package visibility: without these declarations,
+         PackageManager cannot see the wallet/bank apps, so installed
+         checks and getLaunchIntentForPackage() return null even when an
+         app IS installed (the handoff then wrongly fell back to the
+         Play Store). List every handoff target from the Dart wallets
+         list (lib/qris_parser.dart) here. -->
+    <queries>
+        <package android:name="com.gojek.app" />
+        <package android:name="ovo.id" />
+        <package android:name="id.dana" />
+        <package android:name="com.shopee.id" />
+        <package android:name="com.bca" />
+        <package android:name="com.bri.brimo" />
+        <package android:name="com.bankmandiri.mandiri" />
+        <package android:name="com.bankjago" />
+        <package android:name="com.seabank" />
+        <package android:name="com.telkom.linkaja" />
+    </queries>
+
     <application
         android:label="Saku"
         android:name="${applicationName}"

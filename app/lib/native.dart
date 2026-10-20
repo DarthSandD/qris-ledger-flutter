@@ -11,12 +11,41 @@ class NativeBridge {
   static const MethodChannel _ch =
       MethodChannel('qris_ledger_native');
 
-  /// Open another app by package name. Returns true if an intent resolved.
+  /// Open another app by package name. Returns true ONLY when the app
+  /// itself was launched — never when a store page was opened instead.
   static Future<bool> openApp(String packageName) async {
     if (packageName.isEmpty) return false;
     try {
       final ok = await _ch.invokeMethod<bool>(
           'openApp', {'package': packageName});
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether [packageName] is installed. Returns null when the check
+  /// itself is unavailable (missing native side / channel error), so
+  /// the caller can try opening the app first instead of assuming the
+  /// app is absent and landing on the store.
+  static Future<bool?> isAppInstalled(String packageName) async {
+    if (packageName.isEmpty) return false;
+    try {
+      return await _ch.invokeMethod<bool>(
+          'isAppInstalled', {'package': packageName});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Open the Play Store listing for [packageName]. Only to be called
+  /// when the app is known to be absent. Returns true if a store page
+  /// (market app or web) was opened.
+  static Future<bool> openStoreListing(String packageName) async {
+    if (packageName.isEmpty) return false;
+    try {
+      final ok = await _ch.invokeMethod<bool>(
+          'openStoreListing', {'package': packageName});
       return ok == true;
     } catch (_) {
       return false;

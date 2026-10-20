@@ -230,7 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           svc.isConfigured
                               ? (svc.currentUserEmail ?? 'Belum masuk')
-                              : 'Hanya lokal — hubungkan Supabase untuk sinkron antar perangkat',
+                              : 'Baru tersimpan di HP ini. Hubungkan Supabase biar bisa sinkron ke perangkat lain.',
                           style: TextStyle(color: context.palette.muted),
                         ),
                         const SizedBox(height: 4),
@@ -250,7 +250,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onPressed: () async {
                                 await state.sync();
                                 if (context.mounted) {
-                                  showToast(context, 'Sinkron dicoba.');
+                                  showToast(context, 'Sinkron dijalankan.');
                                 }
                               },
                               icon: const Icon(Icons.sync),
@@ -350,8 +350,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                         Text(
-                          'Saku mengunci aplikasi dompet saat kantong sudah habis — '
-                          'buka kunci dengan jeda + kalimat kesadaran.',
+                          'Saku mengunci aplikasi dompet kalau kantongnya sudah habis. '
+                          'Bukanya: tunggu jeda, lalu ketik kalimat kesadaranmu.',
                           style: TextStyle(
                               color: context.palette.muted, fontSize: 12),
                         ),
@@ -456,7 +456,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 4),
                         Text(
                           state.pinSet
-                              ? 'PIN aktif (hash SHA-256, hanya di perangkat).'
+                              ? 'PIN aktif, dan cuma tersimpan di perangkat ini.'
                               : 'Belum ada PIN.',
                           style: TextStyle(color: context.palette.muted),
                         ),
@@ -577,13 +577,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: TextStyle(fontWeight: FontWeight.bold)),
                         SizedBox(height: 4),
                         Text(
-                          '• Tanpa login bank, tanpa auto-pay, tanpa auto-debit.\n'
-                          '• Kode QRIS tidak pernah disimpan, tidak pernah dikirim ke server.\n'
-                          '• Mode Tegas hanya membaca nama package aplikasi yang dibuka — '
-                          'tidak pernah membaca isi layar, ketikan, atau tangkapan layar.\n'
-                          '• Data sinkron milik akunmu sendiri (RLS Supabase). '
-                          'Kamu bisa mematikan Mode Tegas kapan pun lewat alur kesadaran, '
-                          'atau lewat Pengaturan sistem (cabut Usage Access / Overlay).',
+                          '• Saku tidak pernah minta login bank. Tidak ada auto-pay, tidak ada auto-debit.\n'
+                          '• Kode QRIS tidak disimpan dan tidak dikirim ke server.\n'
+                          '• Mode Tegas cuma tahu aplikasi apa yang kamu buka. '
+                          'Isi layar, ketikan, dan tangkapan layarmu tidak pernah dibaca.\n'
+                          '• Data yang tersinkron cuma bisa dibuka akunmu sendiri. '
+                          'Mode Tegas bisa kamu matikan kapan pun: lewat jeda dan kalimat tadi, '
+                          'atau dari Pengaturan sistem (cabut Usage Access / Overlay).',
                           style: TextStyle(color: context.palette.muted),
                         ),
                       ],

@@ -119,8 +119,8 @@ class _UnlockSheetState extends State<UnlockSheet> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Jeda kesadaran 10 detik. Ketik kalimat berikut persis sama '
-              '(peka huruf besar/kecil) untuk lanjut.',
+              'Tunggu 10 detik dulu. Habis itu ketik kalimat ini persis '
+              'sama, huruf besar kecilnya juga, buat lanjut.',
               style: TextStyle(color: context.palette.muted),
             ),
             const SizedBox(height: 12),

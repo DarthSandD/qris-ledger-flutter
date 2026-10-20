@@ -26,7 +26,7 @@ const _bucketLabels = {
 const _bucketMeanings = {
   'Needs': 'Tagihan & belanja pokok',
   'Wants': 'Jajan & hiburan',
-  'Savings': 'Dana yang diamankan dulu',
+  'Savings': 'Disisihkan dari awal',
 };
 
 class HomeScreen extends StatelessWidget {
@@ -82,8 +82,8 @@ class HomeScreen extends StatelessWidget {
                           style: AppType.cardTitle),
                       const SizedBox(height: 4),
                       Text(
-                        'Masukkan gaji & pembagian kantong supaya Saku '
-                        'bisa menunjukkan sisa bulan ini.',
+                        'Isi gaji dan pembagian kantongmu, biar Saku '
+                        'bisa tunjukkan sisa bulan ini.',
                         style: AppType.caption
                             .copyWith(color: context.palette.muted),
                       ),
@@ -156,13 +156,15 @@ class HomeScreen extends StatelessWidget {
                           const SizedBox(height: AppSpacing.sm),
                           Row(
                             children: [
-                              Text(
-                                'Sisa gaji bulan ini'.toUpperCase(),
-                                style: AppType.heroLabel.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.85),
+                              Expanded(
+                                child: Text(
+                                  'Sisa gaji bulan ini'.toUpperCase(),
+                                  style: AppType.heroLabel.copyWith(
+                                    color:
+                                        Colors.white.withValues(alpha: 0.85),
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
                               GestureDetector(
                                 onTap: state.toggleHideAmounts,
                                 child: Container(
@@ -310,8 +312,9 @@ class HomeScreen extends StatelessWidget {
               // ---- Hari ini (max 3). Empty states TEACH. ----
               Row(
                 children: [
-                  const Text('Hari ini', style: AppType.sectionTitle),
-                  const Spacer(),
+                  const Expanded(
+                    child: Text('Hari ini', style: AppType.sectionTitle),
+                  ),
                   GestureDetector(
                     onTap: () => onGoTab(1),
                     child: Text(
@@ -331,9 +334,8 @@ class HomeScreen extends StatelessWidget {
                 // The hero's Scan QRIS button is the ONE primary action.
                 const EmptyState(
                   title: 'Belum ada pengeluaran',
-                  subtitle: 'Belum ada pengeluaran. Scan QRIS pertama '
-                      'kamu, dan Saku akan mencatatnya ke buku kasmu '
-                      'otomatis.',
+                  subtitle: 'Scan QRIS pertamamu, nanti langsung '
+                      'tercatat di sini.',
                 )
               else if (todayTxs.isEmpty)
                 Text(
@@ -366,13 +368,14 @@ class HomeScreen extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 5),
-                                  Row(
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
                                     children: [
                                       CategoryPill(
                                         category: todayTxs[i].category,
                                         order: cats,
                                       ),
-                                      const SizedBox(width: 6),
                                       StatusPill(status: todayTxs[i].status),
                                     ],
                                   ),

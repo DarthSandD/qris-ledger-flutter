@@ -11,6 +11,13 @@
 -- - Raw QRIS payloads are NEVER stored and NEVER sent to the backend. Only parsed,
 --   user-visible fields (merchant, city, nmid, mcc, amount, category, wallet, note)
 --   are stored. See the comment on the transactions table below.
+--
+-- TIMESTAMP CONTRACT (reconciled 2026-10-20):
+-- - Client-owned time fields (transactions.ts, transactions.updated_at,
+--   salary_configs.updated_at, strict_logs.ts) are EPOCH MILLISECONDS (bigint).
+--   The shipped app (v2.3.0) writes and compares them as ints for last-write-wins
+--   sync, so the schema must match the client, not the other way round.
+-- - Server-owned fields (created_at) stay timestamptz; the client never reads them.
 
 -- ---------------------------------------------------------------------------
 -- Extensions
@@ -33,7 +40,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE TABLE IF NOT EXISTS public.transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  ts timestamptz NOT NULL,
+  ts bigint NOT NULL,
   merchant text NOT NULL,
   city text NOT NULL DEFAULT '',
   nmid text NOT NULL DEFAULT '',
@@ -45,7 +52,7 @@ CREATE TABLE IF NOT EXISTS public.transactions (
   status text NOT NULL CHECK (status IN ('Pending', 'Paid', 'Cancelled')),
   device_id text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at bigint NOT NULL DEFAULT 0
 );
 COMMENT ON TABLE public.transactions IS 'Raw QRIS payloads are never stored.';
 
@@ -71,7 +78,7 @@ CREATE TABLE IF NOT EXISTS public.salary_configs (
       ) = 100
     ),
   goal jsonb NOT NULL DEFAULT '{}'::jsonb,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at bigint NOT NULL DEFAULT 0
 );
 
 -- ---------------------------------------------------------------------------
@@ -80,7 +87,7 @@ CREATE TABLE IF NOT EXISTS public.salary_configs (
 CREATE TABLE IF NOT EXISTS public.strict_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  ts timestamptz NOT NULL,
+  ts bigint NOT NULL,
   bucket text NOT NULL,
   over_amount numeric NOT NULL DEFAULT 0 CHECK (over_amount >= 0),
   reason text NOT NULL DEFAULT ''
@@ -97,27 +104,12 @@ CREATE INDEX IF NOT EXISTS idx_strict_logs_user_ts
   ON public.strict_logs (user_id, ts DESC);
 
 -- ---------------------------------------------------------------------------
--- updated_at trigger (transactions + salary_configs)
+-- updated_at ownership (reconciled 2026-10-20)
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.touch_updated_at()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  NEW.updated_at = now();
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_transactions_touch_updated_at ON public.transactions;
-CREATE TRIGGER trg_transactions_touch_updated_at
-  BEFORE UPDATE ON public.transactions
-  FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
-
-DROP TRIGGER IF EXISTS trg_salary_configs_touch_updated_at ON public.salary_configs;
-CREATE TRIGGER trg_salary_configs_touch_updated_at
-  BEFORE UPDATE ON public.salary_configs
-  FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+-- updated_at is CLIENT-OWNED epoch milliseconds: the app sets it on every
+-- write and sync compares it for last-write-wins. There is deliberately NO
+-- touch trigger: a server-side now() would break the bigint type and the
+-- LWW comparison. (The old touch_updated_at trigger was removed for this.)
 
 -- ---------------------------------------------------------------------------
 -- profiles auto-create on signup

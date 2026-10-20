@@ -3,8 +3,8 @@ library;
 /// Onboarding test for the Saku redesign.
 ///
 /// Pumps [OnboardingScreen] and asserts:
-/// * 3 intro pages exist: "Scan QRIS sekali", "Catat otomatis",
-///   "Tetap dalam gajimu".
+/// * 3 intro pages exist: "Scan QRIS sekali", "Langsung tercatat",
+///   "Jaga gajimu".
 /// * a salary setup step exists ("Gaji" / payday / split copy).
 /// * "Lewati" (skip) exists.
 ///
@@ -127,14 +127,14 @@ void main() {
       reason: 'intro page 1 "Scan QRIS sekali" must exist',
     );
     expect(
-      await _ensureVisible(tester, 'Catat otomatis'),
+      await _ensureVisible(tester, 'Langsung tercatat'),
       isTrue,
-      reason: 'intro page 2 "Catat otomatis" must exist',
+      reason: 'intro page 2 "Langsung tercatat" must exist',
     );
     expect(
-      await _ensureVisible(tester, 'Tetap dalam gajimu'),
+      await _ensureVisible(tester, 'Jaga gajimu'),
       isTrue,
-      reason: 'intro page 3 "Tetap dalam gajimu" must exist',
+      reason: 'intro page 3 "Jaga gajimu" must exist',
     );
 
     // Salary setup: may be the next step after the intro pages.

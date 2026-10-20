@@ -25,7 +25,7 @@ class SakuBrand {
 
   /// Core promises — kind, never shaming, exact tone.
   static const knowBeforeGone =
-      'Saku membantumu tahu ke mana gajimu pergi — sebelum habis.';
+      'Saku bantu kamu lihat ke mana gajimu pergi, sebelum habis.';
   static const neverMovesMoney = 'Saku tidak pernah memindahkan uangmu.';
   static const checkFirst = 'Periksa dulu, baru bayar.';
   static const neverAsksBankLogin = 'Tidak pernah minta login bank.';
@@ -49,7 +49,7 @@ class SakuBrand {
   /// Handoff promise: money only moves when the user taps Kirim in
   /// their own bank / wallet app. Saku never moves it.
   static const handoffPromise =
-      'Saku tidak memindahkan uang. Kamu yang mengetuk Kirim di aplikasi bank atau dompetmu.';
+      'Saku tidak memindahkan uang. Kamu sendiri yang tap Kirim di aplikasi bank atau dompetmu.';
 }
 
 /// One trust point on the "Kenapa Aman?" page: icon + title + body.
@@ -65,33 +65,34 @@ class KenapaAmanPoint {
 }
 
 /// "Kenapa Aman?" content — 4 trust points + the merchant-mismatch
-/// danger line. Exact strings — do not reword.
+/// danger line. Plain, human wording (humanized 2026-10-20 per CEO);
+/// keep the facts and the never-shaming tone when editing.
 class KenapaAmanContent {
   static const title = 'Kenapa Aman?';
   static const subtitle =
-      'Saku dibuat supaya kamu bisa memeriksa sebelum membayar — '
-      'tanpa pernah menyerahkan kendali atas uangmu.';
+      'Saku ada supaya kamu bisa cek dulu sebelum bayar. '
+      'Uangmu tetap kamu yang pegang.';
 
   static const List<KenapaAmanPoint> points = [
     KenapaAmanPoint(
       icon: Icons.qr_code_scanner,
-      title: 'Scan = periksa + catat, bukan bayar',
-      body: 'Scan membaca kode QR untuk memeriksa pedagang, nominal, '
-          'dan kategori — lalu mencatatnya. Scan bukan pembayaran. '
-          'Tidak ada uang yang berpindah saat kamu scan.',
+      title: 'Scan itu buat cek dan catat, bukan buat bayar',
+      body: 'Waktu kamu scan, Saku baca kode QR-nya: nama tokonya, '
+          'nominalnya, kategorinya. Lalu dicatat. Itu saja. '
+          'Tidak ada uang yang pindah waktu kamu scan.',
     ),
     KenapaAmanPoint(
       icon: Icons.lock_outline,
       title: 'Tidak pernah minta login bank / PIN / OTP',
       body: 'Saku tidak pernah meminta login bank, PIN, atau OTP. '
-          'Kalau ada yang memintanya atas nama Saku, itu bukan dari kami — '
-          'jangan berikan.',
+          'Kalau ada yang memintanya atas nama Saku, itu bukan dari kami. '
+          'Jangan berikan.',
     ),
     KenapaAmanPoint(
       icon: Icons.touch_app,
-      title: 'Tidak pernah memindahkan uang sendiri — kamu yang tap Kirim',
-      body: 'Saku tidak pernah memindahkan uangmu. Uang hanya berpindah '
-          'kalau kamu sendiri yang mengetuk Kirim di aplikasi bank '
+      title: 'Uang pindah cuma kalau kamu tap Kirim',
+      body: 'Saku tidak pernah memindahkan uangmu. Uang baru pindah '
+          'kalau kamu sendiri yang tap Kirim di aplikasi bank '
           'atau dompetmu.',
     ),
     KenapaAmanPoint(
@@ -99,13 +100,13 @@ class KenapaAmanContent {
       title: 'Data di HP-mu, ekspor / hapus kapan saja',
       body: 'Datamu tersimpan di HP-mu. Ekspor ke CSV atau JSON, '
           'atau hapus semuanya kapan saja dari Pengaturan. '
-          'Tidak ada yang terkunci di dalam aplikasi.',
+          'Datamu tetap milikmu.',
     ),
   ];
 
   /// Merchant-mismatch danger line — shown with an amber warning icon,
   /// always with icon + text (never color alone).
   static const dangerLine =
-      'Kalau QR bilang pedagang yang berbeda dari toko tempatmu berdiri — '
-      'itu tanda bahaya. Saku menunjukkannya sebelum kamu bayar.';
+      'Kalau nama toko di QR beda dari toko tempat kamu berdiri, '
+      'hati-hati. Saku kasih tahu kamu sebelum kamu bayar.';
 }
