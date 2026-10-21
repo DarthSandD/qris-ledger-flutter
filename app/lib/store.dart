@@ -50,6 +50,7 @@ class AppState extends ChangeNotifier {
   int unlockedUntilMs = 0;
   List<StrictLog> strictLogs = [];
   bool amountsHidden = false;
+  bool autofillEnabled = false;
   bool pinSet = false;
   String deviceId = '';
   SyncStatus syncStatus = SyncStatus.localOnly;
@@ -83,6 +84,7 @@ class AppState extends ChangeNotifier {
 
     _reloadFromHive();
     amountsHidden = _readHideAmounts();
+    autofillEnabled = _readAutofillEnabled();
     pinSet = (await _secure.read(key: 'qris_pin_hash')) != null;
     unlockedUntilMs = (_strictBox.get('unlockedUntil') as int?) ?? 0;
 
@@ -261,6 +263,40 @@ class AppState extends ChangeNotifier {
       }
     }
     await _metaBox.put('hideAmounts', value);
+  }
+
+  // ------------------------------------------------- Bantu Isi (opt-in)
+
+  /// Pilihan pengguna untuk Bantu Isi Nominal (helper Aksesibilitas).
+  /// Default MATI. Disimpan persis seperti hideAmounts: SharedPreferences
+  /// bila plugin sehat, kotak meta Hive sebagai cadangan. Ini hanya
+  /// preferensi di perangkat; mengaktifkannya tidak memberi izin apa
+  /// pun — izin Aksesibilitas tetap diberikan pengguna di Pengaturan
+  /// sistem, dan setiap pengisian tetap butuh konfirmasi handoff.
+  bool _readAutofillEnabled() {
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        return _prefs!.getBool('autofillEnabled') ?? false;
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    return (_metaBox.get('autofillEnabled') as bool?) ?? false;
+  }
+
+  Future<void> setAutofillEnabled(bool value) async {
+    autofillEnabled = value;
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        await _prefs!.setBool('autofillEnabled', value);
+        notifyListeners();
+        return;
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    await _metaBox.put('autofillEnabled', value);
+    notifyListeners();
   }
 
   String displayAmt(num n) =>

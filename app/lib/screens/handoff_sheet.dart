@@ -15,12 +15,21 @@
 /// * TIDAK ADA pengaturan "auto-handoff".
 /// * Kode QRIS hanya di memori untuk lembar ini — TIDAK PERNAH disimpan,
 ///   disinkronkan, atau diekspor.
+///
+/// Bantu Isi Nominal (opt-in, lib/a11y_autofill.dart) TIDAK mengubah
+/// aturan di atas: sesi pengisian hanya dipersenjatai di [_confirmAndOpen]
+/// SETELAH konfirmasi [Buka Wallet] (dan gerbang Mode Tegas bila aktif)
+/// dan hanya bila pengguna menyalakan fiturnya di Pengaturan DAN izin
+/// Aksesibilitas aktif. Helper itu mengisi kolom nominal lalu berhenti;
+/// ia tidak pernah mengetuk Bayar, dan pembayaran tetap diselesaikan
+/// pengguna di aplikasi tujuan, seperti sebelumnya.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../a11y_autofill.dart';
 import '../coach.dart';
 import '../handoff_launch.dart';
 import '../models.dart';
@@ -73,7 +82,38 @@ class HandoffSheet extends StatefulWidget {
 class _HandoffSheetState extends State<HandoffSheet> {
   bool _showQr = false;
 
+  /// Hasil terakhir Bantu Isi untuk pembayaran ini (null = belum ada).
+  /// Ditulis callback native lewat NativeBridge.onAutofillStatus.
+  AutofillStatus? _autofillStatus;
+
   Transaction get tx => widget.tx;
+
+  @override
+  void initState() {
+    super.initState();
+    NativeBridge.installAutofillStatusHandler();
+    NativeBridge.onAutofillStatus = _onAutofillStatus;
+  }
+
+  @override
+  void dispose() {
+    if (NativeBridge.onAutofillStatus == _onAutofillStatus) {
+      NativeBridge.onAutofillStatus = null;
+    }
+    super.dispose();
+  }
+
+  void _onAutofillStatus(AutofillStatus status) {
+    if (!mounted) return;
+    // 'armed' dan 'searching' adalah kabar proses; hasil akhir yang
+    // ditampilkan ke pengguna. Sesi di native sudah berhenti sendiri
+    // pada status akhir, jadi di sini cukup dicatat untuk tampilan.
+    if (status == AutofillStatus.armed ||
+        status == AutofillStatus.searching) {
+      return;
+    }
+    setState(() => _autofillStatus = status);
+  }
 
   /// Satu-satunya jalur yang memanggil NativeBridge.openApp di seluruh
   /// aplikasi (lihat audit di laporan): hanya berjalan setelah pengguna
@@ -174,7 +214,27 @@ class _HandoffSheetState extends State<HandoffSheet> {
       return;
     }
     if (!mounted) return;
-    showToast(context, 'Membuka $label…');
+    // Langkah 4 — Bantu Isi Nominal (opt-in). Hanya sampai di sini
+    // bila pengguna menyalakan fiturnya DAN izin Aksesibilitas aktif;
+    // sesi dipersenjatai dengan paket + nominal yang SUDAH dikonfirmasi
+    // di langkah 1-2, tepat sebelum aplikasi tujuan tampil. Bila fitur
+    // mati atau izin belum diberikan, alurnya persis seperti sebelumnya.
+    final wantAutofill = state.autofillEnabled &&
+        await NativeBridge.isAccessibilityEnabled();
+    if (!mounted) return;
+    var armed = false;
+    if (wantAutofill) {
+      armed = await NativeBridge.armAutofill(
+        AutofillSession(packageName: pkg, amountRupiah: tx.amount),
+      );
+      if (!mounted) return;
+    }
+    showToast(
+      context,
+      armed
+          ? 'Membuka $label… Nominal akan diisikan otomatis sesampainya di sana. Kamu tetap menekan Bayar sendiri.'
+          : 'Membuka $label…',
+    );
   }
 
   @override
@@ -239,6 +299,10 @@ class _HandoffSheetState extends State<HandoffSheet> {
               ],
             ),
             const SizedBox(height: 16),
+            if (_autofillStatus != null) ...[
+              _AutofillResultNote(status: _autofillStatus!),
+              const SizedBox(height: 12),
+            ],
             if (_showQr && widget.payload != null) ...[
               Center(
                 child: Container(
@@ -375,6 +439,73 @@ class _HandoffSheetState extends State<HandoffSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Catatan hasil Bantu Isi di lembar handoff. Status + ikon + teks
+/// (tidak pernah warna saja). Hanya muncul setelah layanan melaporkan
+/// hasil akhir; saat fitur mati, widget ini tidak pernah tampil dan
+/// lembar sama persis seperti sebelumnya.
+class _AutofillResultNote extends StatelessWidget {
+  const _AutofillResultNote({required this.status});
+  final AutofillStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, text) = switch (status) {
+      AutofillStatus.filledVerified => (
+          Icons.check_circle_outline,
+          'Nominal sudah diisikan dan digitnya cocok dengan yang kamu setujui.'
+        ),
+      AutofillStatus.filledMismatch => (
+          Icons.warning_amber_rounded,
+          'Nominal terisi, tetapi digitnya TIDAK sama. Periksa di aplikasi dompet sebelum menekan Bayar.'
+        ),
+      AutofillStatus.notFound => (
+          Icons.info_outline,
+          'Kolom nominal tidak ditemukan di aplikasi dompet. Isi manual seperti biasa.'
+        ),
+      AutofillStatus.expired => (
+          Icons.info_outline,
+          'Bantu Isi berhenti sebelum selesai. Isi nominal manual seperti biasa.'
+        ),
+      AutofillStatus.armed || AutofillStatus.searching => (
+          Icons.info_outline,
+          'Bantu Isi sedang bekerja di aplikasi dompet.'
+        ),
+    };
+    final danger = status == AutofillStatus.filledMismatch;
+    final color =
+        danger ? context.palette.amberDark : context.palette.tealDark;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: (danger ? context.palette.amber : context.palette.teal)
+            .withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: (danger ? context.palette.amber : context.palette.teal)
+              .withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 package com.darren.qrisledger
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.Notification
@@ -19,6 +20,7 @@ import android.os.Looper
 import android.os.Process
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.core.app.NotificationCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -30,17 +32,38 @@ import org.json.JSONObject
  * MethodChannel 'qris_ledger_native':
  *  openApp, isAppInstalled, openStoreListing, openUsageSettings,
  *  openOverlaySettings, isUsageGranted, isOverlayGranted, updateStrictState,
- *  startStrictService, stopStrictService.
+ *  startStrictService, stopStrictService, isAccessibilityEnabled,
+ *  openAccessibilitySettings, armAutofill, disarmAutofill.
+ *  Incoming: onAutofillStatus (native -> Dart, {status}).
  *
  * Strict state is stored in SharedPreferences "qris_strict"
  * (enabled, overBuckets, unlockedUntil) and consumed by StrictWatchService.
+ * Autofill sessions are memory-only, held by AutofillSessionStore and
+ * consumed by SakuAccessibilityService.
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "qris_ledger_native"
+    private var methodChannel: MethodChannel? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        methodChannel = channel
+        // Route autofill session reports to Dart. If the engine is gone
+        // when a status fires, the invoke is dropped silently; the fill
+        // itself and the disarm have already happened in the service.
+        AutofillSessionStore.statusSink = { status ->
+            mainHandler.post {
+                try {
+                    methodChannel?.invokeMethod(
+                        "onAutofillStatus", mapOf("status" to status)
+                    )
+                } catch (_: Exception) {
+                }
+            }
+        }
+        channel
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "openApp" -> {
@@ -97,6 +120,32 @@ class MainActivity : FlutterActivity() {
                     }
                     "stopStrictService" -> {
                         stopService(Intent(this, StrictWatchService::class.java))
+                        result.success(null)
+                    }
+                    "isAccessibilityEnabled" -> {
+                        result.success(isAccessibilityEnabled())
+                    }
+                    "openAccessibilitySettings" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        } catch (_: Exception) {
+                        }
+                        result.success(null)
+                    }
+                    "armAutofill" -> {
+                        // Dart arms a session ONLY after the explicit
+                        // [Buka Wallet] confirmation. Native re-checks
+                        // the payload (package + positive amount) in
+                        // the store before accepting it.
+                        val pkg = call.argument<String>("package") ?: ""
+                        val amount =
+                            (call.argument<Number>("amountRupiah")?.toLong() ?: 0L)
+                        val ttl =
+                            (call.argument<Number>("ttlMs")?.toLong() ?: 180_000L)
+                        result.success(AutofillSessionStore.arm(pkg, amount, ttl))
+                    }
+                    "disarmAutofill" -> {
+                        AutofillSessionStore.disarm()
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -167,6 +216,25 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** True only when the user has switched Saku's accessibility
+     * service ON in system Settings. The app can never grant this
+     * itself; it can only check and open the settings screen. */
+    private fun isAccessibilityEnabled(): Boolean {
+        return try {
+            val am = getSystemService(Context.ACCESSIBILITY_SERVICE)
+                as AccessibilityManager
+            am.getEnabledAccessibilityServiceList(
+                AccessibilityServiceInfo.FEEDBACK_ALL_MASK
+            ).any {
+                it.resolveInfo.serviceInfo.packageName == packageName &&
+                    it.resolveInfo.serviceInfo.name ==
+                    SakuAccessibilityService::class.java.name
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun isUsageGranted(): Boolean {
         return try {
             val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -228,8 +296,10 @@ class MainActivity : FlutterActivity() {
  * Foreground service polling UsageStatsManager for the foreground package.
  *
  * PRIVACY: reads ONLY the package name from UsageEvents — never app content,
- * keystrokes, screenshots, or notification content. No AccessibilityService
- * is used anywhere in this app.
+ * keystrokes, screenshots, or notification content. This service uses no
+ * AccessibilityService. (The separate, opt-in Bantu Isi helper,
+ * SakuAccessibilityService, is a different component with its own rails:
+ * armed per handoff by the user, fill-only, never clicks.)
  */
 class StrictWatchService : Service() {
     private val handler = Handler(Looper.getMainLooper())
