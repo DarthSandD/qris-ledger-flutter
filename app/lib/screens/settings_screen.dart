@@ -9,9 +9,9 @@ import '../brand.dart';
 import '../coach.dart';
 import '../native.dart';
 import '../qris_parser.dart';
-import '../services/supabase_service.dart';
 import '../store.dart';
 import '../theme.dart';
+import 'akun_section.dart';
 import 'unlock_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -170,23 +170,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  String _syncLabel() {
-    switch (AppState.instance.syncStatus) {
-      case SyncStatus.synced:
-        return 'Tersinkron';
-      case SyncStatus.pending:
-        return 'Menunggu sinkron';
-      case SyncStatus.offline:
-        return 'Luring';
-      case SyncStatus.localOnly:
-        return 'Hanya lokal';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = AppState.instance;
-    final svc = SupabaseService.instance;
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -217,64 +203,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Akun + sinkron.
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Akun & Sinkron',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        Text(
-                          svc.isConfigured
-                              ? (svc.currentUserEmail ?? 'Belum masuk')
-                              : 'Baru tersimpan di HP ini. Hubungkan Supabase biar bisa sinkron ke perangkat lain.',
-                          style: TextStyle(color: context.palette.muted),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Text('Status sinkron: ',
-                                style: TextStyle(color: context.palette.muted)),
-                            Text(_syncLabel(),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: () async {
-                                await state.sync();
-                                if (context.mounted) {
-                                  showToast(context, 'Sinkron dijalankan.');
-                                }
-                              },
-                              icon: const Icon(Icons.sync),
-                              label: const Text('Sinkron sekarang'),
-                            ),
-                            const SizedBox(width: 8),
-                            if (svc.isAuthed)
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  await svc.signOut();
-                                  await state.refreshSyncStatus();
-                                  if (context.mounted) {
-                                    showToast(context, 'Keluar.');
-                                  }
-                                },
-                                icon: const Icon(Icons.logout),
-                                label: const Text('Keluar'),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                // Akun + sinkron (Google sign-in lives in AkunSection).
+                const AkunSection(),
                 const SizedBox(height: 12),
                 // Keamanan — brand promise + "Kenapa Aman?" entry point.
                 Card(

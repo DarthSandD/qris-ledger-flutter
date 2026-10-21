@@ -25,7 +25,21 @@ import '../models.dart';
 class SupabaseConfig {
   static const String url = String.fromEnvironment('SUPABASE_URL');
   static const String anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  /// Google OAuth **web** client ID (Google Cloud Console), passed via
+  /// `--dart-define=GOOGLE_WEB_CLIENT_ID=...`. Used as the serverClientId
+  /// for the native Google account picker so the returned ID token is
+  /// minted for this client and Supabase can verify it. Empty => Google
+  /// sign-in is not configured (the Akun UI disables itself calmly).
+  static const String googleWebClientId =
+      String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+
   static bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
+
+  /// Google sign-in needs BOTH the Supabase backend (to exchange the ID
+  /// token for a session) and the web client ID (to mint the token).
+  static bool get isGoogleConfigured =>
+      isConfigured && googleWebClientId.isNotEmpty;
 }
 
 enum SyncStatus { synced, pending, offline, localOnly }
@@ -94,6 +108,29 @@ class SupabaseService {
       return e.message;
     } catch (_) {
       return 'Masuk gagal. Periksa koneksi.';
+    }
+  }
+
+  /// Exchange a Google ID token (from the native account picker) for a
+  /// Supabase session. No browser redirect; the token path only.
+  /// Returns null on success, or a Bahasa error string (same convention
+  /// as [signIn] / [signUp]).
+  Future<String?> signInWithGoogleIdToken(String idToken) async {
+    final c = client;
+    if (c == null) return 'Supabase belum dikonfigurasi (mode local-only).';
+    try {
+      final res = await c.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+      if (res.user == null) {
+        return 'Masuk dengan Google gagal. Coba lagi.';
+      }
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Masuk dengan Google gagal. Periksa koneksi.';
     }
   }
 
