@@ -139,7 +139,23 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Emulator smoke test
+      # BOUNDED RETRY ON ENVIRONMENT DEATH ONLY (2026-10-21): Runs
+      # 39488239968, 39493118895 and 39495832072 all died the same way -
+      # install OK, launch OK, onboarding rendered, Lewati tapped, then
+      # the emulator PROCESS vanished (~80s later the harness counted 3
+      # dead probes; at teardown the console port 5554 refused
+      # connections, so qemu was already gone). That is an environment
+      # death BEFORE any app verdict, identical across GPU auto and
+      # swiftshader, RAM 4096M and 2048M, disk freed and KVM on. The
+      # harness now separates it from app verdicts: exit 3 plus a
+      # marker file (see smoke-test.sh). ONLY that outcome earns ONE
+      # retry in a fresh emulator below. App verdicts (init-error
+      # screen, crash signature, Home never rendering on a live device)
+      # exit 1, write no marker, and are never retried - the pass bar
+      # (Home must render on a real runtime) is unchanged.
+      - name: Emulator smoke test (attempt 1)
+        id: smoke_first
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -169,3 +185,47 @@ jobs:
           # loop dies with "expecting done". The real logic lives in
           # .github/workflows/smoke-test.sh (POSIX sh, dash-safe).
           script: sh .github/workflows/smoke-test.sh
+
+      - name: Classify smoke failure
+        id: classify_smoke
+        if: steps.smoke_first.outcome == 'failure'
+        run: |
+          if [ -f smoke-env-death.marker ]; then
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+            echo "Attempt 1 ended in environment death (marker present): one fresh-environment retry is allowed."
+          else
+            echo "retry=false" >> "$GITHUB_OUTPUT"
+            echo "Attempt 1 produced an app verdict or a non-environment failure: no retry."
+          fi
+
+      - name: Emulator smoke test (retry after environment death)
+        id: smoke_retry
+        if: steps.classify_smoke.outputs.retry == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: Nexus 5X
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: sh .github/workflows/smoke-test.sh
+
+      # The gate verdict lives here, not in attempt 1 (which runs with
+      # continue-on-error so the retry machinery can inspect it). Green
+      # iff attempt 1 passed, or attempt 1 died of the environment and
+      # the single retry passed. Everything else is red.
+      - name: Smoke gate verdict
+        if: always()
+        run: |
+          if [ "${{ steps.smoke_first.outcome }}" = "success" ]; then
+            echo "PASS: smoke green on attempt 1"
+            exit 0
+          fi
+          if [ "${{ steps.smoke_retry.outcome }}" = "success" ]; then
+            echo "PASS: smoke green on the environment-death retry"
+            exit 0
+          fi
+          echo "FAIL: smoke gate red (attempt 1 outcome: ${{ steps.smoke_first.outcome }}, retry outcome: ${{ steps.smoke_retry.outcome }})"
+          exit 1

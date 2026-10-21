@@ -29,6 +29,16 @@
 # rendering inside the extended window.
 set -eu
 
+# EXIT CODES (2026-10-21): 0 = PASS (Home rendered). 1 = app verdict
+# (init-error screen, crash signature, install rejected, or Home never
+# rendered on a LIVE device) - the workflow must NOT retry these.
+# 3 = environment death: the emulator PROCESS vanished before any
+# verdict (Runs 39488239968 / 39493118895 / 39495832072: console port
+# 5554 refused connections at teardown, so qemu was already gone). Only
+# exit 3 writes smoke-env-death.marker, which is what the workflow's
+# single bounded retry keys on. Clear any stale marker first so the
+# classify step only ever sees THIS attempt's marker.
+rm -f smoke-env-death.marker
 ls -lh apk/app-release.apk
 # Install with retries (Run 39139975644): a single `adb install` died with
 # "Failure calling service package: Broken pipe (32)" and `set -eu`
@@ -132,6 +142,22 @@ dismiss_permission() {
   return 0
 }
 
+# HOST STATE ON ENVIRONMENT DEATH (2026-10-21): the step log alone cannot
+# separate a host OOM-kill of qemu from a qemu crash - the emulator's own
+# output simply stops, and the only in-log proof of death is the refused
+# console port at teardown. Before exiting 3, print the host evidence
+# that separates the two: memory headroom, disk headroom, the biggest
+# host processes, and the kernel's OOM lines. Every command is
+# best-effort (|| true): diagnostics can never change the verdict.
+dump_host_state() {
+  echo "--- host state at emulator death ---"
+  free -m || true
+  df -h / || true
+  ps aux --sort=-%mem 2>/dev/null | head -n 8 || true
+  sudo -n dmesg 2>/dev/null | grep -iE "oom|killed process|out of memory" | tail -n 30 || true
+  echo "--- end host state ---"
+}
+
 # DEVICE-LOSS FAIL-FAST (2026-10-19, Run 39160617405): the emulator died
 # mid-poll (`adb: device offline` → `device 'emulator-5554' not found`).
 # The loop kept acting on the STALE /tmp/window_dump.xml for 30+ attempts
@@ -168,7 +194,11 @@ while [ "$i" -le 36 ]; do
     echo "attempt $i: adb dump/pull failed ($dead/3) — device may be gone"
     if [ "$dead" -ge 3 ]; then
       echo "FAIL: emulator died (adb device lost, 3 consecutive dump failures)"
-      exit 1
+      # Environment death, not an app verdict: mark it for the
+      # workflow's single bounded retry and keep the host evidence.
+      touch smoke-env-death.marker
+      dump_host_state
+      exit 3
     fi
     i=$((i + 1))
     continue
