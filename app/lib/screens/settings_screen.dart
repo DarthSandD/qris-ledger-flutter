@@ -24,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _usageGranted = false;
   bool _overlayGranted = false;
+  bool _a11yGranted = false;
 
   @override
   void initState() {
@@ -34,11 +35,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _refreshGrants() async {
     final u = await NativeBridge.isUsageGranted();
     final o = await NativeBridge.isOverlayGranted();
+    final a = await NativeBridge.isAccessibilityEnabled();
     if (mounted) {
       setState(() {
         _usageGranted = u;
         _overlayGranted = o;
+        _a11yGranted = a;
       });
+    }
+  }
+
+  Future<void> _toggleAutofill(bool value) async {
+    await AppState.instance.setAutofillEnabled(value);
+    if (mounted) {
+      showToast(
+        context,
+        value
+            ? 'Bantu Isi Nominal aktif. Saku tetap bertanya dulu sebelum dompet dibuka.'
+            : 'Bantu Isi Nominal dimatikan.',
+      );
     }
   }
 
@@ -433,6 +448,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                // Bantu Isi Nominal — helper Aksesibilitas opt-in.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text('Bantu Isi Nominal',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            Switch(
+                              value: state.autofillEnabled,
+                              onChanged: _toggleAutofill,
+                            ),
+                          ],
+                        ),
+                        Text(
+                          'Kalau kamu mengonfirmasi kirim ke dompet, Saku bisa '
+                          'sekalian mengisikan nominalnya di aplikasi dompet itu, '
+                          'jadi kamu tidak perlu mengetik ulang. Saku hanya mengisi '
+                          'kolom nominal, lalu memeriksa digitnya sama dengan yang '
+                          'kamu setujui di sini.',
+                          style: TextStyle(
+                              color: context.palette.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Yang TIDAK pernah dilakukan fitur ini:\n'
+                          '• Mengetuk tombol Bayar atau tombol apa pun.\n'
+                          '• Membaca atau mengisi kata sandi, PIN, atau kode OTP. '
+                          'PIN dan biometrik di aplikasi dompet selalu kamu sendiri.\n'
+                          '• Mengirim isi layar ke mana pun. Semua proses di HP ini, '
+                          'tanpa jaringan, dan nominal yang terisi tidak disimpan.\n'
+                          '• Bekerja tanpa konfirmasi. Setiap pengisian tetap mulai '
+                          'dari ketukan dan konfirmasimu di Saku, dan cuma berlaku '
+                          '3 menit untuk satu pembayaran.',
+                          style: TextStyle(
+                              color: context.palette.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Status izin Aksesibilitas: ${_a11yGranted ? 'AKTIF' : 'BELUM AKTIF'}. '
+                          'Izin ini kamu berikan sendiri di Pengaturan sistem; '
+                          'Saku tidak bisa menyalakannya sendiri.',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _a11yGranted
+                                ? context.palette.tealDark
+                                : context.palette.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: () async {
+                            await NativeBridge.openAccessibilitySettings();
+                            await _refreshGrants();
+                          },
+                          child: const Text('Buka Pengaturan Aksesibilitas'),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Sebagian aplikasi bank memang memblokir bantuan '
+                          'Aksesibilitas. Kalau begitu Saku berhenti membantu '
+                          'diam-diam, dan kamu mengisi nominal seperti biasa.',
+                          style: TextStyle(
+                              color: context.palette.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 // PIN.
                 Card(
                   child: Padding(
@@ -581,6 +672,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           '• Kode QRIS tidak disimpan dan tidak dikirim ke server.\n'
                           '• Mode Tegas cuma tahu aplikasi apa yang kamu buka. '
                           'Isi layar, ketikan, dan tangkapan layarmu tidak pernah dibaca.\n'
+                          '• Bantu Isi Nominal hanya aktif kalau kamu menyalakannya, dan '
+                          'hanya membaca balik kolom nominal yang baru diisinya untuk '
+                          'memeriksa digitnya. Isi layar lain tidak dibaca, tidak dicatat.\n'
                           '• Data yang tersinkron cuma bisa dibuka akunmu sendiri. '
                           'Mode Tegas bisa kamu matikan kapan pun: lewat jeda dan kalimat tadi, '
                           'atau dari Pengaturan sistem (cabut Usage Access / Overlay).',

@@ -7,9 +7,32 @@ library;
 
 import 'package:flutter/services.dart';
 
+import 'a11y_autofill.dart';
+
 class NativeBridge {
   static const MethodChannel _ch =
       MethodChannel('qris_ledger_native');
+
+  /// Handler status Bantu Isi yang dipasang Dart (lembar handoff).
+  /// Dipanggil native lewat metode 'onAutofillStatus'.
+  static void Function(AutofillStatus status)? onAutofillStatus;
+
+  static bool _autofillHandlerInstalled = false;
+
+  /// Pasang handler MethodChannel masuk untuk callback native.
+  /// Idempoten: aman dipanggil berkali-kali.
+  static void installAutofillStatusHandler() {
+    if (_autofillHandlerInstalled) return;
+    _autofillHandlerInstalled = true;
+    _ch.setMethodCallHandler((call) async {
+      if (call.method == 'onAutofillStatus') {
+        final args = call.arguments;
+        final raw = args is Map ? args['status'] as String? : null;
+        onAutofillStatus?.call(AutofillStatus.fromWire(raw));
+      }
+      return null;
+    });
+  }
 
   /// Open another app by package name. Returns true ONLY when the app
   /// itself was launched — never when a store page was opened instead.
@@ -107,6 +130,55 @@ class NativeBridge {
   static Future<void> stopStrictService() async {
     try {
       await _ch.invokeMethod<void>('stopStrictService');
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------------ Bantu Isi
+  // Helper Aksesibilitas opt-in (lib/a11y_autofill.dart). Semua metode
+  // gagal aman: tanpa sisi native, fitur ini dianggap tidak tersedia.
+
+  /// Apakah layanan Aksesibilitas Saku sedang aktif di Pengaturan
+  /// sistem. Ini izin yang diberikan pengguna sendiri di layar sistem;
+  /// aplikasi tidak bisa memberikannya sendiri.
+  static Future<bool> isAccessibilityEnabled() async {
+    try {
+      final v = await _ch.invokeMethod<bool>('isAccessibilityEnabled');
+      return v == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Buka layar Pengaturan Aksesibilitas sistem agar pengguna bisa
+  /// mengaktifkan layanan Saku sendiri.
+  static Future<void> openAccessibilitySettings() async {
+    try {
+      await _ch.invokeMethod<void>('openAccessibilitySettings');
+    } catch (_) {}
+  }
+
+  /// Persenjatai satu sesi pengisian untuk [session]. Mengembalikan
+  /// true hanya bila native menerima sesi itu (layanan aktif dan
+  /// payload valid). Sesi tetap di memori native dan kedaluwarsa
+  /// sendiri; tidak ada yang ditulis ke disk.
+  static Future<bool> armAutofill(AutofillSession session) async {
+    if (session.packageName.isEmpty || session.amountRupiah <= 0) {
+      return false;
+    }
+    try {
+      final ok =
+          await _ch.invokeMethod<bool>('armAutofill', session.toChannelMap());
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Batalkan sesi yang sedang berjalan (mis. pengguna kembali ke
+  /// Saku atau memilih dompet lain).
+  static Future<void> disarmAutofill() async {
+    try {
+      await _ch.invokeMethod<void>('disarmAutofill');
     } catch (_) {}
   }
 }

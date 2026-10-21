@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Bantu Isi Nominal accessibility service config.
+
+  Deliberately narrow: window state/content changes only, no view-id
+  or gesture capabilities beyond reading the window, and no package
+  filter here because the ONE target package is chosen per session by
+  the user at handoff time. The service itself enforces the target:
+  onAccessibilityEvent discards every event whose package is not the
+  armed session's package before any node is inspected, and without an
+  armed session it does nothing at all.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/accessibility_service_description"
+    android:settingsActivity="com.darren.qrisledger.MainActivity"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:notificationTimeout="100"
+    android:canRetrieveWindowContent="true" />

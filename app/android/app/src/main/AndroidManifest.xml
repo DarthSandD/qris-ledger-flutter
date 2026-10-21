@@ -64,6 +64,24 @@
             android:name=".StrictWatchService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Bantu Isi Nominal: opt-in accessibility helper. Inert until
+             the user enables it in system Settings AND arms a one-shot
+             session by confirming a handoff. It only fills the amount
+             field in the chosen wallet app and reads that field back;
+             it never clicks, never touches password/PIN fields, and
+             sends nothing over the network. -->
+        <service
+            android:name=".SakuAccessibilityService"
+            android:exported="false"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/saku_accessibility_service" />
+        </service>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
