@@ -287,6 +287,17 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   int _tab = 0;
   double _fabScale = 1.0;
 
+  @override
+  void initState() {
+    super.initState();
+    // CI smoke marker: the harness streams logcat from launch and greps
+    // for this line when the emulator dies, so a dead guest still leaves
+    // proof of whether Home ever rendered (2026-10-22: every CI death
+    // happens right after the onboarding-to-Home transition, and the UI
+    // dump dies with the guest, so the dump alone can never answer it).
+    debugPrint('SAKU_HOME_RENDERED');
+  }
+
   String _syncText() {
     switch (AppState.instance.syncStatus) {
       case SyncStatus.synced:

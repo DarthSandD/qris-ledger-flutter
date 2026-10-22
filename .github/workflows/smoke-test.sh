@@ -66,6 +66,24 @@ fi
 adb shell pm grant com.darren.qrisledger android.permission.CAMERA || echo "pm grant CAMERA failed — dialog fallback will handle it"
 adb shell am start -n com.darren.qrisledger/.MainActivity
 
+# LOGCAT MARKER (2026-10-22): stream logcat from launch into a runner-side
+# file. Home prints SAKU_HOME_RENDERED on first init. Every CI death so
+# far happens right after the onboarding-to-Home transition and takes
+# the guest (and adb) with it, so the UI dump can never prove whether
+# Home rendered. The streamed file survives the guest; report_marker
+# greps it on every exit path and prints the verdict into the job log.
+adb logcat -c >/dev/null 2>&1 || true
+adb logcat -v brief > /tmp/logcat_stream.txt 2>/dev/null &
+LOGCAT_PID=$!
+report_marker() {
+  kill $LOGCAT_PID >/dev/null 2>&1 || true
+  if grep -q "SAKU_HOME_RENDERED" /tmp/logcat_stream.txt 2>/dev/null; then
+    echo "HOME MARKER: SAKU_HOME_RENDERED seen - Home DID render before this exit"
+  else
+    echo "HOME MARKER: not seen - Home never rendered before this exit"
+  fi
+}
+
 # Dismiss an ANR dialog by tapping its "Wait" button.
 # The UI dump is XML; the button node looks like:
 #   <node ... text="Wait" ... bounds="[x1,y1][x2,y2]" ... />
@@ -197,6 +215,7 @@ while [ "$i" -le 36 ]; do
       # Environment death, not an app verdict: mark it for the
       # workflow's single bounded retry and keep the host evidence.
       touch smoke-env-death.marker
+      report_marker
       dump_host_state
       exit 3
     fi
@@ -210,6 +229,7 @@ while [ "$i" -le 36 ]; do
       echo "FAIL: init-error screen shown"
       cat /tmp/window_dump.xml
       timeout 15 adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
+      report_marker
       exit 1
     fi
     # Emulator system ANR — environment wedge, NOT an app failure.
@@ -225,6 +245,7 @@ while [ "$i" -le 36 ]; do
       tap_desc "Lewati"
     elif grep -q "Saku" /tmp/window_dump.xml && grep -q "Riwayat" /tmp/window_dump.xml; then
       echo "PASS: Home rendered"
+      report_marker
       exit 0
     fi
   fi
@@ -234,4 +255,5 @@ done
 echo "FAIL: Home did not render within 180s"
 cat /tmp/window_dump.xml || true
 timeout 15 adb logcat -d | grep -E "NoSuchMethodError|FATAL EXCEPTION" | head -n 30 || true
+report_marker
 exit 1
