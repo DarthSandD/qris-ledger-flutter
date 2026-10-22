@@ -98,31 +98,38 @@ void main() {
     tester.view.physicalSize = const Size(1080, 1920);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: appTheme,
-        home: const HomeShell(),
-      ),
-    );
-    await tester.pump();
-    // The strict bar: the frame loop must SETTLE at this size. A
-    // perpetual rebuild or animation makes pumpAndSettle time out,
-    // which is exactly the reproduction we want if Home is the killer.
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 100),
-      EnginePhase.sendSemanticsUpdate,
-      const Duration(seconds: 10),
-    );
-    expect(find.text('Riwayat'), findsWidgets);
-    // Diagnostic: if a framework exception was held (e.g. a RenderFlex
-    // overflow), print its FULL diagnostics before asserting, so the CI
-    // log names the exact overflowing widget and source line. The
-    // compact test reporter only prints the one-line summary otherwise.
-    final err = tester.takeException();
-    if (err != null) {
-      // ignore: avoid_print
-      print('PROBE_EXCEPTION_BEGIN\n${err.toStringDeep()}\nPROBE_EXCEPTION_END');
+    // Capture framework errors at report time: takeException() only
+    // holds a one-line summary, but FlutterError.onError receives the
+    // full diagnostics, including the error-causing widget and its
+    // source line. Print them so the CI log names the exact culprit.
+    final captured = <String>[];
+    final oldOnError = FlutterError.onError;
+    FlutterError.onError = (details) => captured.add(details.toStringDeep());
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme,
+          home: const HomeShell(),
+        ),
+      );
+      await tester.pump();
+      // The strict bar: the frame loop must SETTLE at this size. A
+      // perpetual rebuild or animation makes pumpAndSettle time out,
+      // which is exactly the reproduction we want if Home is the killer.
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 10),
+      );
+    } finally {
+      FlutterError.onError = oldOnError;
     }
-    expect(err, isNull);
+    tester.takeException(); // drain the held summary; we assert on captured.
+    if (captured.isNotEmpty) {
+      // ignore: avoid_print
+      print('PROBE_EXCEPTION_BEGIN\n${captured.join('\n---\n')}\nPROBE_EXCEPTION_END');
+    }
+    expect(captured, isEmpty);
+    expect(find.text('Riwayat'), findsWidgets);
   });
 }
