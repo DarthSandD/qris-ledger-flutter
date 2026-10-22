@@ -357,26 +357,39 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ),
                 ),
                 const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Saku',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
+                // Expanded + ellipsis (2026-10-22): the emulator-size
+                // probe (411 dp wide) caught this title Row overflowing
+                // by 37 px once the actions pill claims its width, and
+                // large accessibility font sizes squeeze it the same way
+                // on real devices. The v2.3.1 layout pass bounded the
+                // body rows but never pumped the shell, so the AppBar
+                // was never covered until the probe.
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Saku',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'kantong gajimu',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: context.palette.muted,
+                      Text(
+                        'kantong gajimu',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: context.palette.muted,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
