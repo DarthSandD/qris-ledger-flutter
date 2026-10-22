@@ -104,7 +104,12 @@ void main() {
     // source line. Print them so the CI log names the exact culprit.
     final captured = <String>[];
     final oldOnError = FlutterError.onError;
-    FlutterError.onError = (details) => captured.add(details.toStringDeep());
+    FlutterError.onError = (details) {
+      captured.add(details.exception.toString());
+      // Full diagnostics (error-causing widget, source line) go to the
+      // console here; the captured summary only drives the assertion.
+      FlutterError.dumpErrorToConsole(details);
+    };
     try {
       await tester.pumpWidget(
         MaterialApp(
