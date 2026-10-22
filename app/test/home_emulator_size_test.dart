@@ -114,6 +114,15 @@ void main() {
       const Duration(seconds: 10),
     );
     expect(find.text('Riwayat'), findsWidgets);
-    expect(tester.takeException(), isNull);
+    // Diagnostic: if a framework exception was held (e.g. a RenderFlex
+    // overflow), print its FULL diagnostics before asserting, so the CI
+    // log names the exact overflowing widget and source line. The
+    // compact test reporter only prints the one-line summary otherwise.
+    final err = tester.takeException();
+    if (err != null) {
+      // ignore: avoid_print
+      print('PROBE_EXCEPTION_BEGIN\n${err.toStringDeep()}\nPROBE_EXCEPTION_END');
+    }
+    expect(err, isNull);
   });
 }
