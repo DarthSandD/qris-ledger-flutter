@@ -459,7 +459,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
-                        color: context.palette.amber.withValues(alpha: 0.14),
+                        color: context.palette.mint,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -468,7 +468,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: context.palette.amberDark,
+                          color: context.palette.tealDark,
                         ),
                       ),
                     ),

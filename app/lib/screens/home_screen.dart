@@ -89,6 +89,10 @@ class HomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: context.palette.teal,
+                          foregroundColor: Colors.white,
+                        ),
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
