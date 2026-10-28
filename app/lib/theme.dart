@@ -779,8 +779,8 @@ class AppThemeController extends ChangeNotifier {
 }
 
 class AppRadii {
-  static const double hero = 24;
-  static const double card = 20;
+  static const double hero = 28;
+  static const double card = 22;
   static const double row = 16;
   static const double pill = 999;
   static const double input = 14;
@@ -826,9 +826,9 @@ class AppShadows {
   ];
   static const hero = [
     BoxShadow(
-      color: Color(0x407C3AED),
-      blurRadius: 28,
-      offset: Offset(0, 14),
+      color: Color(0x2E7C3AED),
+      blurRadius: 36,
+      offset: Offset(0, 18),
     ),
     BoxShadow(
       color: Color(0x1A0B1220),
@@ -890,10 +890,10 @@ class AppMotion {
 
 class AppType {
   static const heroAmount = TextStyle(
-    fontSize: 38,
+    fontSize: 44,
     fontWeight: FontWeight.w800,
-    letterSpacing: -0.5,
-    height: 1.05,
+    letterSpacing: -1.0,
+    height: 1.0,
   );
   static const sectionTitle = TextStyle(
     fontSize: 17,
@@ -907,9 +907,9 @@ class AppType {
   static const body = TextStyle(fontSize: 14, height: 1.45);
   static const caption = TextStyle(fontSize: 12, height: 1.4);
   static const heroLabel = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.2,
+    fontSize: 12,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1.4,
   );
   // Saku additions: ExtraBold (w800) numbers, nav + onboarding type.
   static const numberDisplay = TextStyle(

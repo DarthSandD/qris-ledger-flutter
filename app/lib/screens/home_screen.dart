@@ -112,6 +112,8 @@ class HomeScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: context.palette.heroGradient,
                   borderRadius: BorderRadius.circular(AppRadii.hero),
+                  border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.08)),
                   boxShadow: AppShadows.hero,
                 ),
                 child: Stack(
@@ -128,32 +130,11 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Positioned(
-                      right: 40,
-                      bottom: -50,
-                      child: Container(
-                        width: 110,
-                        height: 110,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.07),
-                        ),
-                      ),
-                    ),
                     Padding(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Pocket flap — the Saku motif, subtle on the hero.
-                          Center(
-                            child: SakuPocketFlap(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              stitchColor:
-                                  Colors.white.withValues(alpha: 0.55),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
                           Row(
                             children: [
                               Expanded(
@@ -161,7 +142,7 @@ class HomeScreen extends StatelessWidget {
                                   'Sisa gaji bulan ini'.toUpperCase(),
                                   style: AppType.heroLabel.copyWith(
                                     color:
-                                        Colors.white.withValues(alpha: 0.85),
+                                        Colors.white.withValues(alpha: 0.70),
                                   ),
                                 ),
                               ),
