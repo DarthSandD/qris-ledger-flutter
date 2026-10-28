@@ -115,8 +115,13 @@ class _AkunSectionState extends State<AkunSection> {
                   children: [
                     Text('Status sinkron: ',
                         style: TextStyle(color: context.palette.muted)),
-                    Text(_syncLabel(),
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Expanded(
+                      child: Text(_syncLabel(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
