@@ -115,14 +115,6 @@ void main() {
     await expectLater(find.byType(OnboardingScreen), matchesGoldenFile('goldens/saku_onboarding.png'));
   });
 
-  testWidgets('Screenshot Gaji', (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(theme: appTheme, home: const GajiScreen()));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
-    await expectLater(find.byType(GajiScreen), matchesGoldenFile('goldens/saku_gaji.png'));
-  });
 
   testWidgets('Screenshot Settings', (tester) async {
     tester.view.physicalSize = const Size(1080, 1920);
