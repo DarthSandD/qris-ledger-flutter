@@ -27,7 +27,6 @@ import 'package:qris_ledger/models.dart';
 import 'package:qris_ledger/store.dart';
 import 'package:qris_ledger/theme.dart';
 import 'package:qris_ledger/screens/onboarding_screen.dart';
-import 'package:qris_ledger/screens/gaji_screen.dart';
 import 'package:qris_ledger/screens/settings_screen.dart';
 
 void main() {
