@@ -245,6 +245,11 @@ while [ "$i" -le 36 ]; do
       tap_desc "Lewati"
     elif grep -q "Saku" /tmp/window_dump.xml && grep -q "Riwayat" /tmp/window_dump.xml; then
       echo "PASS: Home rendered"
+      # Screenshot for Darren (2026-10-28): capture the real emulator
+      # screen at Home, not just the UI dump text. Saved in the job
+      # workspace so the workflow uploads it as an artifact.
+      adb exec-out screencap -p > saku_emulator_home.png 2>/dev/null || echo "screencap failed - continuing with PASS verdict"
+      ls -lh saku_emulator_home.png 2>/dev/null || true
       report_marker
       exit 0
     fi

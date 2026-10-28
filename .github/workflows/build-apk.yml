@@ -212,6 +212,15 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: sh .github/workflows/smoke-test.sh
 
+      - name: Upload emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saku-emulator-screenshot
+          path: saku_emulator_home.png
+          retention-days: 14
+          if-no-files-found: warn
+
       # The gate verdict lives here, not in attempt 1 (which runs with
       # continue-on-error so the retry machinery can inspect it). Green
       # iff attempt 1 passed, or attempt 1 died of the environment and
