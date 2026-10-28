@@ -169,7 +169,13 @@ class _InitErrorScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text(error, style: TextStyle(color: context.palette.muted)),
             const SizedBox(height: 24),
-            FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: context.palette.primary,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: onRetry,
+                child: const Text('Coba lagi')),
           ],
         ),
       ),

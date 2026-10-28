@@ -315,10 +315,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: context.palette.teal,
-                        foregroundColor: Colors.white,
-                      ),
                       onPressed: _saving
                           ? null
                           : (_onSalaryPage ? _finish : _next),

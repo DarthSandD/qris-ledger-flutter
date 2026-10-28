@@ -414,6 +414,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: const Text('Batal')),
               FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: context.palette.primary,
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: const Text('Hapus')),
             ],
