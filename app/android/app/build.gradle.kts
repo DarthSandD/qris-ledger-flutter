@@ -39,11 +39,32 @@ android {
         versionName = localProperties.getProperty("flutter.versionName") ?: "1.0"
     }
 
+    // Pinned release signing (2026-12-13): CI decodes the release
+    // keystore from GitHub secrets and exports these env vars. Before
+    // this, release used the debug config, so every CI run generated a
+    // fresh debug key and Android refused install-over updates
+    // (INSTALL_FAILED_UPDATE_INCOMPATIBLE, v2.4.0 over v2.3.1).
+    // No keystore or password is committed in this public repo.
+    // Local builds without the env vars fall back to debug signing.
+    val releaseKeystorePath = System.getenv("SAKU_KEYSTORE_PATH")
+    signingConfigs {
+        if (!releaseKeystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("SAKU_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SAKU_KEY_ALIAS") ?: "saku"
+                keyPassword = System.getenv("SAKU_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Signing is configured by the parent at release-build time.
-            // No keystore is committed in this repo.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (!releaseKeystorePath.isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             // App ProGuard rules (see proguard-rules.pro): the Flutter Gradle
             // plugin enables R8 for release builds; these keeps preserve the
             // Pigeon-JNI surface that R8 would otherwise rename and break

@@ -1,6 +1,7 @@
 # QRIS Ledger — official-toolchain release APK build.
 # Runs on every push to main + manual dispatch.
-# No secrets needed: local-only build (no --dart-define Supabase keys).
+# Release signing: pinned keystore from Actions secrets (SAKU_*), decoded
+# to a temp file outside the repo. Local-only build otherwise.
 # Output: `qris-ledger-apk` artifact, 14-day retention.
 name: Build APK
 
@@ -56,8 +57,23 @@ jobs:
           flutter analyze
           flutter test
 
+      - name: Decode release keystore (pinned signing)
+        env:
+          SAKU_KEYSTORE_BASE64: ${{ secrets.SAKU_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$SAKU_KEYSTORE_BASE64" ]; then
+            echo "SAKU_KEYSTORE_BASE64 secret missing: refusing to build an APK signed with an ephemeral debug key."
+            exit 1
+          fi
+          echo "$SAKU_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/saku-release.jks"
+          echo "SAKU_KEYSTORE_PATH=$RUNNER_TEMP/saku-release.jks" >> "$GITHUB_ENV"
+
       - name: Build release APK
         working-directory: app
+        env:
+          SAKU_KEYSTORE_PASSWORD: ${{ secrets.SAKU_KEYSTORE_PASSWORD }}
+          SAKU_KEY_PASSWORD: ${{ secrets.SAKU_KEY_PASSWORD }}
+          SAKU_KEY_ALIAS: ${{ secrets.SAKU_KEY_ALIAS }}
         # --verbose: the previous run failed opaquely ("Gradle build failed to
         # produce an .apk file", no Gradle error in the log). Verbose streams
         # the full Gradle output so the real error is visible if it fails again.

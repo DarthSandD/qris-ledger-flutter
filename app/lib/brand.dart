@@ -110,3 +110,74 @@ class KenapaAmanContent {
       'Kalau nama toko di QR beda dari toko tempat kamu berdiri, '
       'hati-hati. Saku kasih tahu kamu sebelum kamu bayar.';
 }
+
+/// Saku mark (v2.4.1 logo): jeans pocket with an amber coin peeking out.
+/// Same geometry as the launcher icon (ic_launcher_foreground.xml), drawn
+/// with CustomPaint so the in-app tile and the home-screen icon match.
+/// Colors are the fixed brand mark colors, identical in light/dark.
+class SakuMark extends StatelessWidget {
+  const SakuMark({super.key, this.size = 32});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B1220),
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: CustomPaint(
+        size: Size(size, size),
+        painter: _SakuMarkPainter(),
+      ),
+    );
+  }
+}
+
+class _SakuMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / 108;
+    Offset p(double x, double y) => Offset(x * u, y * u);
+    final coin = Paint()..color = const Color(0xFFF59E0B);
+    canvas.drawCircle(p(54, 30), 12 * u, coin);
+    final ring = Paint()
+      ..color = const Color(0xFF0B1220)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9 * u;
+    canvas.drawCircle(p(54, 30), 6.4 * u, ring);
+    final pocket = Path()
+      ..moveTo(32.8 * u, 41.1 * u)
+      ..lineTo(75.2 * u, 41.1 * u)
+      ..lineTo(75.2 * u, 62.3 * u)
+      ..lineTo(54 * u, 83.4 * u)
+      ..lineTo(32.8 * u, 62.3 * u)
+      ..close();
+    canvas.drawPath(pocket, Paint()..color = const Color(0xFFD9F0EE));
+    canvas.drawRect(
+      Rect.fromLTRB(32.8 * u, 41.1 * u, 75.2 * u, 48.5 * u),
+      Paint()..color = const Color(0xFF0E7C7B),
+    );
+    final stitch = Path()
+      ..moveTo(37.4 * u, 53.1 * u)
+      ..lineTo(70.6 * u, 53.1 * u)
+      ..lineTo(70.6 * u, 60.4 * u)
+      ..lineTo(54 * u, 77 * u)
+      ..lineTo(37.4 * u, 60.4 * u)
+      ..close();
+    canvas.drawPath(
+      stitch,
+      Paint()
+        ..color = const Color(0xFF0E7C7B)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.9 * u
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

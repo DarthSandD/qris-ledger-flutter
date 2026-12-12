@@ -1,53 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Saku adaptive-icon foreground: white pocket outline + QRIS-red
-     scan-corner brackets on transparent. Original vector, no assets. -->
+<!-- Saku mark v2.4.1: jeans pocket (mint) with teal band + stitch and an
+     amber coin peeking out of the top. Saku = kantong gajimu, your salary
+     pocket. Bold filled shapes only, so it reads at 48px launcher size.
+     Mark scaled into the adaptive-icon safe zone (circle mask safe).
+     Red stays reserved for Scan/urgent in-app, so the logo carries none. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Pocket outline: rounded trapezoid, open at top. -->
     <path
-        android:pathData="M33,40 L39,77 L69,77 L75,40"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
-    <!-- Pocket stitch dash. -->
+        android:pathData="M54,18 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0"
+        android:fillColor="#F59E0B" />
     <path
-        android:pathData="M42,52 L66,52"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="1"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000" />
-    <!-- QRIS scan-corner brackets (red). -->
-    <path
-        android:pathData="M18,28 V18 H28"
-        android:strokeColor="#E11D2E"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
+        android:pathData="M54,23.6 m-6.4,0 a6.4,6.4 0 1,0 12.8,0 a6.4,6.4 0 1,0 -12.8,0"
+        android:strokeColor="#0B1220"
+        android:strokeWidth="1.9"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M80,18 H90 V28"
-        android:strokeColor="#E11D2E"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
+        android:pathData="M32.8,41.1 L75.2,41.1 L75.2,62.3 L54,83.4 L32.8,62.3 Z"
+        android:fillColor="#D9F0EE" />
     <path
-        android:pathData="M18,80 V90 H28"
-        android:strokeColor="#E11D2E"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
+        android:pathData="M32.8,41.1 L75.2,41.1 L75.2,48.5 L32.8,48.5 Z"
+        android:fillColor="#0E7C7B" />
     <path
-        android:pathData="M80,90 H90 V80"
-        android:strokeColor="#E11D2E"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
+        android:pathData="M37.4,53.1 L70.6,53.1 L70.6,60.4 L54,77 L37.4,60.4 Z"
+        android:strokeColor="#0E7C7B"
+        android:strokeWidth="1.9"
         android:strokeLineJoin="round"
         android:fillColor="#00000000" />
 </vector>

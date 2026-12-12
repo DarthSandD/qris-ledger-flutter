@@ -1,4 +1,4 @@
-/// Saku v2.4.0 - native Flutter, no WebView.
+/// Saku v2.4.1 - native Flutter, no WebView.
 ///
 /// Local-first: Hive is the source of truth. Supabase (when configured via
 /// --dart-define) adds per-user auth + sync + realtime; without it the app
@@ -11,6 +11,8 @@ library;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+
+import 'brand.dart';
 
 import 'capture.dart';
 import 'motion.dart';
@@ -532,23 +534,7 @@ class _HomeShellState extends State<HomeShell>
           appBar: AppBar(
             title: Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    gradient: context.palette.logoGradient,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    'S',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 17,
-                    ),
-                  ),
-                ),
+                const SakuMark(size: 32),
                 const SizedBox(width: 10),
                 // Expanded + ellipsis (2026-10-22): the emulator-size
                 // probe (411 dp wide) caught this title Row overflowing
