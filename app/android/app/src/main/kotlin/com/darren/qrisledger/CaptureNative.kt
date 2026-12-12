@@ -437,8 +437,15 @@ object CaptureAlarms {
     }
 }
 
-class CaptureAlarmReceiver : BroadcastReceiver() {
+open class CaptureAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        // The exported boot receiver must only honour BOOT_COMPLETED;
+        // alarm actions are for the non-exported receiver only.
+        if (this is CaptureBootReceiver &&
+            intent?.action != Intent.ACTION_BOOT_COMPLETED
+        ) {
+            return
+        }
         when (intent?.action) {
             CaptureAlarms.ACTION_PENDING -> {
                 val txId = intent.getStringExtra("txId") ?: return
@@ -487,3 +494,11 @@ class CaptureAlarmReceiver : BroadcastReceiver() {
         }
     }
 }
+
+/**
+ * Boot entry point, declared exported in the manifest for
+ * BOOT_COMPLETED. Separate class because the manifest cannot declare
+ * [CaptureAlarmReceiver] twice, and the alarm actions must stay
+ * non-exported so other apps cannot spoof reminder notifications.
+ */
+class CaptureBootReceiver : CaptureAlarmReceiver()
