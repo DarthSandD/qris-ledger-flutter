@@ -6,6 +6,7 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../capture.dart';
 import '../coach.dart';
 import '../qris_parser.dart';
 import '../store.dart';
@@ -101,6 +102,40 @@ class InsightsScreen extends StatelessWidget {
                 style:
                     TextStyle(color: context.palette.muted, fontSize: 12),
               ),
+              if (weeklyPatternNote(state.transactions) != null) ...[
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.insights_rounded,
+                            color: context.palette.tealDark),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Pola minggu ini',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                weeklyPatternNote(state.transactions)!,
+                                style: TextStyle(
+                                    color: context.palette.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               const Text('Per kategori',
                   style: TextStyle(fontWeight: FontWeight.bold)),

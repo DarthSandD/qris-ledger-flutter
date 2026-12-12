@@ -18,6 +18,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'capture.dart';
 import 'models.dart';
 import 'native.dart';
 import 'qris_parser.dart';
@@ -51,6 +52,11 @@ class AppState extends ChangeNotifier {
   List<StrictLog> strictLogs = [];
   bool amountsHidden = false;
   bool autofillEnabled = false;
+  // Cara mencatat (capture modes). Default Scan Dulu; Otomatis is
+  // opt-in at first setup or in Settings. See lib/capture.dart.
+  CaptureMode captureMode = CaptureMode.scanFirst;
+  Set<String> autoWalletPackages = {};
+  bool captureChoiceSeen = false;
   bool pinSet = false;
   String deviceId = '';
   SyncStatus syncStatus = SyncStatus.localOnly;
@@ -85,6 +91,9 @@ class AppState extends ChangeNotifier {
     _reloadFromHive();
     amountsHidden = _readHideAmounts();
     autofillEnabled = _readAutofillEnabled();
+    captureMode = CaptureMode.fromWire(_readMetaString('captureMode'));
+    autoWalletPackages = _readMetaStringList('autoWalletPackages').toSet();
+    captureChoiceSeen = _readMetaBool('captureChoiceSeen');
     pinSet = (await _secure.read(key: 'qris_pin_hash')) != null;
     unlockedUntilMs = (_strictBox.get('unlockedUntil') as int?) ?? 0;
 
@@ -92,6 +101,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await refreshSyncStatus();
     await _pushStrictStateToNative();
+    // Cara mencatat: expire stale pending, push config to the native
+    // listener, drain any auto payments queued while the app was
+    // dead, and refresh the reminder snapshots. All fail-safe.
+    await expirePending();
+    await _pushCaptureConfigToNative();
+    await drainAutoPayments();
+    await _pushCaptureSnapshot();
   }
 
   void _reloadFromHive() {
@@ -173,6 +189,22 @@ class AppState extends ChangeNotifier {
     _reloadFromHive();
     notifyListeners();
     await _pushStrictStateToNative();
+    if (stamped.status == 'Pending') {
+      // Fallback "Sudah bayar?" reminder in 10 minutes. Cancelled the
+      // moment the record is answered, confirmed by Otomatis, or
+      // expires. In Otomatis mode the notification usually confirms
+      // first and this never fires.
+      await NativeBridge.schedulePendingReminder(
+        txId: stamped.id,
+        merchant: stamped.merchant,
+        amount: stamped.amount,
+        delayMs: pendingReminderDelayMs,
+      );
+    }
+    if (stamped.status == 'Paid') {
+      await checkDailyCapReminders();
+    }
+    await _pushCaptureSnapshot();
     unawaited(sync());
   }
 
@@ -185,6 +217,13 @@ class AppState extends ChangeNotifier {
     _reloadFromHive();
     notifyListeners();
     await _pushStrictStateToNative();
+    if (stamped.status != 'Pending') {
+      await NativeBridge.cancelPendingReminder(stamped.id);
+    }
+    if (stamped.status == 'Paid') {
+      await checkDailyCapReminders();
+    }
+    await _pushCaptureSnapshot();
     unawaited(sync());
   }
 
@@ -192,7 +231,9 @@ class AppState extends ChangeNotifier {
     await _txBox.delete(id);
     _reloadFromHive();
     notifyListeners();
+    await NativeBridge.cancelPendingReminder(id);
     await _pushStrictStateToNative();
+    await _pushCaptureSnapshot();
     unawaited(sync());
   }
 
@@ -302,6 +343,276 @@ class AppState extends ChangeNotifier {
   String displayAmt(num n) =>
       amountsHidden ? 'Rp ••••••' : formatIdr(n);
 
+
+  // ------------------------------------------------- Cara mencatat
+
+  // Generic meta prefs with the same prefs-primary, Hive-fallback
+  // pattern as hideAmounts: a prefs-plugin failure never breaks the app.
+  bool _readMetaBool(String key) {
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        final v = _prefs!.getBool(key);
+        if (v != null) return v;
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    return (_metaBox.get(key) as bool?) ?? false;
+  }
+
+  String? _readMetaString(String key) {
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        final v = _prefs!.getString(key);
+        if (v != null) return v;
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    return _metaBox.get(key) as String?;
+  }
+
+  List<String> _readMetaStringList(String key) {
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        final v = _prefs!.getStringList(key);
+        if (v != null) return v;
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    final raw = _metaBox.get(key);
+    if (raw is List) return raw.map((e) => e.toString()).toList();
+    return const [];
+  }
+
+  Future<void> _writeMeta(String key, Object value) async {
+    // Write both backends; either can answer on read.
+    if (_prefsAvailable && _prefs != null) {
+      try {
+        if (value is bool) await _prefs!.setBool(key, value);
+        if (value is String) await _prefs!.setString(key, value);
+        if (value is List<String>) {
+          await _prefs!.setStringList(key, value);
+        }
+      } catch (_) {
+        _prefsAvailable = false;
+      }
+    }
+    await _metaBox.put(key, value);
+  }
+
+  /// Persist the capture-mode choice (first setup or Settings) and
+  /// push it to the native listener immediately.
+  Future<void> setCaptureMode(CaptureMode mode) async {
+    captureMode = mode;
+    captureChoiceSeen = true;
+    await _writeMeta('captureMode', mode.wire);
+    await _writeMeta('captureChoiceSeen', true);
+    await _pushCaptureConfigToNative();
+    notifyListeners();
+  }
+
+  /// Mark the one-time choice as seen without changing the mode
+  /// (existing users who skip the post-update prompt stay Scan Dulu).
+  Future<void> markCaptureChoiceSeen() async {
+    captureChoiceSeen = true;
+    await _writeMeta('captureChoiceSeen', true);
+    notifyListeners();
+  }
+
+  Future<void> setAutoWalletPackages(Set<String> packages) async {
+    autoWalletPackages = packages;
+    await _writeMeta('autoWalletPackages', packages.toList());
+    await _pushCaptureConfigToNative();
+    notifyListeners();
+  }
+
+  Future<void> _pushCaptureConfigToNative() async {
+    await NativeBridge.setCaptureConfig(
+      mode: captureMode,
+      packages: autoWalletPackages.toList(),
+    );
+  }
+
+  /// Fresh pending records waiting for a "Sudah bayar?" answer.
+  List<Transaction> get pendingWaiting =>
+      freshPending(transactions, DateTime.now().millisecondsSinceEpoch);
+
+  /// Auto-logged entries, newest first (transparency list source).
+  List<Transaction> get autoTransactions =>
+      transactions.where((t) => t.source == 'auto').toList();
+
+  /// "Sudah": count the pending record exactly once. Idempotent: a
+  /// record that is no longer Pending is left untouched, so double
+  /// taps and Otomatis confirmation can never double-count.
+  Future<bool> confirmPending(String id) async {
+    final tx = transactions.where((t) => t.id == id).firstOrNullTx;
+    if (tx == null || tx.status != 'Pending') return false;
+    await updateTransaction(tx.copyWith(status: 'Paid'));
+    return true;
+  }
+
+  /// "Belum jadi": discard the pending record (Cancelled, uncounted,
+  /// still visible in Riwayat as Dibatalkan).
+  Future<bool> discardPending(String id) async {
+    final tx = transactions.where((t) => t.id == id).firstOrNullTx;
+    if (tx == null || tx.status != 'Pending') return false;
+    await updateTransaction(tx.copyWith(status: 'Cancelled'));
+    return true;
+  }
+
+  /// Expire pending records older than 24 hours: Cancelled, never
+  /// counted, reminder cancelled. Returns how many expired.
+  Future<int> expirePending([DateTime? now]) async {
+    final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    var count = 0;
+    for (final tx in transactions.toList()) {
+      if (isPendingExpired(tx, nowMs)) {
+        await _persistTx(tx.copyWith(
+          status: 'Cancelled',
+          updatedAt: nowMs,
+          dirty: true,
+        ));
+        await NativeBridge.cancelPendingReminder(tx.id);
+        count++;
+      }
+    }
+    if (count > 0) {
+      _reloadFromHive();
+      notifyListeners();
+      unawaited(sync());
+    }
+    return count;
+  }
+
+  /// Apply one parsed payment notification. Dedup first: a matching
+  /// pending record is confirmed instead of creating a second entry.
+  /// Returns the resulting transaction, or null when this exact
+  /// payment was already logged (listener re-delivery).
+  Future<Transaction?> applyAutoPayment(ParsedPayment payment) async {
+    if (alreadyLogged(transactions, payment)) return null;
+    final match = findPendingMatch(transactions, payment);
+    if (match != null) {
+      final confirmed = match.copyWith(
+        status: 'Paid',
+        sourceApp: payment.sourceApp,
+      );
+      await updateTransaction(confirmed);
+      return confirmed;
+    }
+    final category = guessCategory(payment.merchant);
+    final tx = Transaction(
+      id: 'tx_auto_${payment.ts}_${payment.amount}',
+      ts: payment.ts,
+      merchant: payment.merchant,
+      city: '',
+      nmid: '',
+      mcc: '',
+      amount: payment.amount,
+      category: category,
+      wallet: payment.sourceApp,
+      note: '',
+      status: 'Paid',
+      source: 'auto',
+      sourceApp: payment.sourceApp,
+    );
+    await addTransaction(tx);
+    return tx;
+  }
+
+  /// Drain the native listener queue (parsed fields only) and apply
+  /// each payment. Called at init and on every app resume.
+  Future<int> drainAutoPayments() async {
+    if (captureMode != CaptureMode.automatic) return 0;
+    final queued = await NativeBridge.drainAutoPayments();
+    var applied = 0;
+    for (final payment in queued) {
+      if (await applyAutoPayment(payment) != null) applied++;
+    }
+    return applied;
+  }
+
+  /// Daily pocket cap heads-ups: 80% and 100% of today's cap, max
+  /// two a day, fired once each. Calm copy, no shaming.
+  Future<void> checkDailyCapReminders([DateTime? now]) async {
+    if (salary.salary <= 0) return;
+    final n = now ?? DateTime.now();
+    final dateKey = '${n.year}-${n.month}-${n.day}';
+    final firedRaw = _metaBox.get('capFired');
+    final fired = <String, dynamic>{
+      if (firedRaw is Map)
+        for (final e in firedRaw.entries) e.key.toString(): e.value,
+    };
+    final todayFired = <int>{
+      if (fired[dateKey] is List)
+        for (final v in fired[dateKey] as List)
+          if (v is num) v.toInt(),
+    };
+    var changed = false;
+    for (final status in bucketStatuses(n)) {
+      if (status.bucket == 'Savings') continue;
+      final cap = dailyCap(status.limit, n);
+      if (cap <= 0) continue;
+      final todaySpent = transactions.where((t) {
+        if (t.status != 'Paid') return false;
+        if (bucketForCategory(t.category) != status.bucket) return false;
+        final d = DateTime.fromMillisecondsSinceEpoch(t.ts);
+        return d.year == n.year && d.month == n.month && d.day == n.day;
+      }).fold(0, (a, t) => a + t.amount);
+      final due = capHeadsUpsDue(
+        todaySpent: todaySpent,
+        cap: cap,
+        alreadyFiredToday: todayFired,
+      );
+      for (final level in due) {
+        todayFired.add(level);
+        changed = true;
+        final label =
+            status.bucket == 'Needs' ? 'Kebutuhan' : 'Keinginan';
+        await NativeBridge.showLocalNotification(
+          id: 7000 + level + (status.bucket == 'Needs' ? 0 : 1),
+          title: 'Kantong $label hari ini',
+          body: capHeadsUpText(
+            bucketLabel: label,
+            level: level,
+            todaySpent: todaySpent,
+            cap: cap,
+          ),
+          action: 'open',
+        );
+      }
+    }
+    if (changed) {
+      fired[dateKey] = todayFired.toList();
+      // Keep only today: yesterday's flags are useless.
+      fired.removeWhere((k, _) => k != dateKey);
+      await _metaBox.put('capFired', fired);
+    }
+  }
+
+  /// Refresh native snapshots: pocket remaining (for the listener's
+  /// "Tercatat" notification) and the 21:00 evening recap text.
+  Future<void> _pushCaptureSnapshot() async {
+    final statuses = bucketStatuses();
+    int remainingOf(String bucket) {
+      for (final s in statuses) {
+        if (s.bucket == bucket) return s.remaining;
+      }
+      return 0;
+    }
+
+    await NativeBridge.pushPocketSnapshot(
+      needsRemaining: remainingOf('Needs'),
+      wantsRemaining: remainingOf('Wants'),
+    );
+    await NativeBridge.scheduleEveningRecap(
+      body: eveningRecapText(txs: transactions, statuses: statuses),
+    );
+  }
+
+  Future<void> pushCaptureSnapshot() => _pushCaptureSnapshot();
+
   // ------------------------------------------------------------ PIN
 
   Future<void> setPin(String pin) async {
@@ -326,7 +637,7 @@ class AppState extends ChangeNotifier {
   // ------------------------------------------------------------ export/import
 
   String exportCsv() {
-    final buf = StringBuffer('id,ts,merchant,city,nmid,mcc,amount,category,wallet,note,status\n');
+    final buf = StringBuffer('id,ts,merchant,city,nmid,mcc,amount,category,wallet,note,status,source,sourceApp\n');
     String esc(String s) =>
         '"${s.replaceAll('"', '""')}"';
     for (final t in transactions) {
@@ -342,6 +653,8 @@ class AppState extends ChangeNotifier {
         esc(t.wallet),
         esc(t.note),
         esc(t.status),
+        esc(t.source),
+        esc(t.sourceApp),
       ].join(','));
     }
     return buf.toString();
@@ -407,6 +720,10 @@ class AppState extends ChangeNotifier {
     await removePin();
     salary = SalaryConfig.defaults();
     strictCfg = sanitizeStrict(null);
+    captureMode = CaptureMode.scanFirst;
+    autoWalletPackages = {};
+    captureChoiceSeen = false;
+    await _pushCaptureConfigToNative();
     unlockedUntilMs = 0;
     transactions = [];
     strictLogs = [];
@@ -546,4 +863,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> pushStrictStateToNative() => _pushStrictStateToNative();
+}
+
+extension _FirstOrNullTx on Iterable<Transaction> {
+  Transaction? get firstOrNullTx {
+    for (final t in this) {
+      return t;
+    }
+    return null;
+  }
 }

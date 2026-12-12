@@ -2,4 +2,5 @@
 <resources>
     <string name="accessibility_service_label">Saku — Bantu Isi Nominal</string>
     <string name="accessibility_service_description">Hanya bekerja saat kamu mengonfirmasi kirim ke dompet di Saku: mengisi kolom nominal di aplikasi dompet dengan angka yang sudah kamu setujui, lalu memeriksa digitnya sama. Tidak pernah mengetuk tombol apa pun, tidak membaca atau mengisi kata sandi dan PIN, dan tidak mengirim apa pun ke jaringan. Berhenti sendiri setelah satu pengisian atau 3 menit.</string>
+    <string name="notification_listener_label">Saku - Catat Otomatis</string>
 </resources>

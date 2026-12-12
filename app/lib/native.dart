@@ -8,6 +8,7 @@ library;
 import 'package:flutter/services.dart';
 
 import 'a11y_autofill.dart';
+import 'capture.dart';
 
 class NativeBridge {
   static const MethodChannel _ch =
@@ -17,21 +18,12 @@ class NativeBridge {
   /// Dipanggil native lewat metode 'onAutofillStatus'.
   static void Function(AutofillStatus status)? onAutofillStatus;
 
-  static bool _autofillHandlerInstalled = false;
-
   /// Pasang handler MethodChannel masuk untuk callback native.
   /// Idempoten: aman dipanggil berkali-kali.
   static void installAutofillStatusHandler() {
-    if (_autofillHandlerInstalled) return;
-    _autofillHandlerInstalled = true;
-    _ch.setMethodCallHandler((call) async {
-      if (call.method == 'onAutofillStatus') {
-        final args = call.arguments;
-        final raw = args is Map ? args['status'] as String? : null;
-        onAutofillStatus?.call(AutofillStatus.fromWire(raw));
-      }
-      return null;
-    });
+    // One combined incoming handler (autofill status + notification
+    // tap actions) so the two never overwrite each other.
+    installIncomingHandler();
   }
 
   /// Open another app by package name. Returns true ONLY when the app
@@ -179,6 +171,178 @@ class NativeBridge {
   static Future<void> disarmAutofill() async {
     try {
       await _ch.invokeMethod<void>('disarmAutofill');
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------------ Cara mencatat
+  // Mode Otomatis (opt-in): NotificationListenerService membaca hanya
+  // notifikasi pembayaran berhasil dari aplikasi yang dipilih
+  // pengguna, mem-parsingnya di perangkat, dan mengantrekan HANYA
+  // field hasil parse (nominal, toko, aplikasi sumber, waktu). Teks
+  // notifikasi mentah tidak pernah disimpan atau dikirim.
+  // Mode Scan Dulu: pengingat "Sudah bayar?" terjadwal + rekap malam.
+
+  /// Callback saat aplikasi dibuka dari ketukan notifikasi Saku
+  /// (pengingat pending / tercatat / rekap). Payload: {action, txId}.
+  static void Function(Map<String, dynamic> action)? onLaunchAction;
+
+  static bool _launchHandlerInstalled = false;
+
+  /// Pasang handler gabungan untuk callback native masuk (status
+  /// Bantu Isi + aksi ketukan notifikasi). Idempoten.
+  static void installIncomingHandler() {
+    if (_launchHandlerInstalled) return;
+    _launchHandlerInstalled = true;
+    _ch.setMethodCallHandler((call) async {
+      if (call.method == 'onAutofillStatus') {
+        final args = call.arguments;
+        final raw = args is Map ? args['status'] as String? : null;
+        onAutofillStatus?.call(AutofillStatus.fromWire(raw));
+      } else if (call.method == 'onLaunchAction') {
+        final args = call.arguments;
+        if (args is Map) {
+          onLaunchAction?.call(Map<String, dynamic>.from(args));
+        }
+      }
+      return null;
+    });
+  }
+
+  /// Aksi ketukan notifikasi yang membuka aplikasi dari keadaan mati
+  /// (cold start), atau null. Sekali baca: native mengosongkannya.
+  static Future<Map<String, dynamic>?> takeLaunchAction() async {
+    try {
+      final v = await _ch.invokeMethod<Map<dynamic, dynamic>>(
+          'takeLaunchAction');
+      if (v == null) return null;
+      return Map<String, dynamic>.from(v);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Apakah akses notifikasi Saku aktif di Pengaturan sistem. Izin
+  /// ini hanya bisa diberikan pengguna sendiri di layar sistem.
+  static Future<bool> isNotificationAccessEnabled() async {
+    try {
+      final v = await _ch.invokeMethod<bool>('isNotificationAccessEnabled');
+      return v == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Buka layar Pengaturan akses notifikasi sistem.
+  static Future<void> openNotificationAccessSettings() async {
+    try {
+      await _ch.invokeMethod<void>('openNotificationAccessSettings');
+    } catch (_) {}
+  }
+
+  /// Kirim konfigurasi cara mencatat ke native: mode + paket aplikasi
+  /// yang boleh dibaca notifikasinya. Listener menolak semua paket
+  /// lain, dan menolak semuanya saat mode bukan Otomatis.
+  static Future<void> setCaptureConfig({
+    required CaptureMode mode,
+    required List<String> packages,
+  }) async {
+    try {
+      await _ch.invokeMethod<void>('setCaptureConfig', {
+        'mode': mode.wire,
+        'packages': packages,
+      });
+    } catch (_) {}
+  }
+
+  /// Ambil antrean pembayaran hasil parse listener (field saja, tanpa
+  /// teks mentah) dan kosongkan antrean native.
+  static Future<List<ParsedPayment>> drainAutoPayments() async {
+    try {
+      final v = await _ch.invokeMethod<List<dynamic>>('drainAutoPayments');
+      if (v == null) return const [];
+      return v
+          .whereType<Map<dynamic, dynamic>>()
+          .map((m) => ParsedPayment.fromMap(Map<String, dynamic>.from(m)))
+          .where((p) => p.amount > 0)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Jadwalkan pengingat "Sudah bayar?" untuk satu record pending.
+  /// [delayMs] dari sekarang. Ketukan membuka lembar konfirmasi.
+  static Future<void> schedulePendingReminder({
+    required String txId,
+    required String merchant,
+    required int amount,
+    required int delayMs,
+  }) async {
+    try {
+      await _ch.invokeMethod<void>('schedulePendingReminder', {
+        'txId': txId,
+        'merchant': merchant,
+        'amount': amount,
+        'delayMs': delayMs,
+      });
+    } catch (_) {}
+  }
+
+  /// Batalkan pengingat pending (sudah dijawab / kedaluwarsa).
+  static Future<void> cancelPendingReminder(String txId) async {
+    try {
+      await _ch.invokeMethod<void>(
+          'cancelPendingReminder', {'txId': txId});
+    } catch (_) {}
+  }
+
+  /// Tampilkan notifikasi lokal Saku sekarang (tercatat otomatis,
+  /// heads-up batas harian). [action] dibawa saat diketuk.
+  static Future<void> showLocalNotification({
+    required int id,
+    required String title,
+    required String body,
+    String action = '',
+    String txId = '',
+  }) async {
+    try {
+      await _ch.invokeMethod<void>('showLocalNotification', {
+        'id': id,
+        'title': title,
+        'body': body,
+        'action': action,
+        'txId': txId,
+      });
+    } catch (_) {}
+  }
+
+  /// Jadwalkan rekap malam harian (21:00) dengan snapshot teks
+  /// terakhir dari Dart. Dipanggil ulang setiap data berubah, jadi
+  /// snapshot selalu segar; native menjadwalkan ulang tiap hari.
+  static Future<void> scheduleEveningRecap({
+    required String body,
+  }) async {
+    try {
+      await _ch.invokeMethod<void>('scheduleEveningRecap', {
+        'hour': 21,
+        'minute': 0,
+        'body': body,
+      });
+    } catch (_) {}
+  }
+
+  /// Kirim snapshot sisa kantong ke native, supaya notifikasi
+  /// "Tercatat" dari listener bisa menyebut sisa kantong walau
+  /// aplikasi sedang mati. Hanya angka sisa per kantong.
+  static Future<void> pushPocketSnapshot({
+    required int needsRemaining,
+    required int wantsRemaining,
+  }) async {
+    try {
+      await _ch.invokeMethod<void>('pushPocketSnapshot', {
+        'needsRemaining': needsRemaining,
+        'wantsRemaining': wantsRemaining,
+      });
     } catch (_) {}
   }
 }

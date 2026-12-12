@@ -16,6 +16,7 @@ import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'onboarding_screen.dart';
+import 'pending_confirm_sheet.dart';
 
 /// Bucket labels + one-line plain-language meanings (Bahasa Indonesia).
 const _bucketLabels = {
@@ -298,6 +299,47 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              // ---- Pending chip: a record waits for "Sudah bayar?".
+              if (state.pendingWaiting.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                GestureDetector(
+                  onTap: () => showPendingConfirmSheet(
+                      context, state.pendingWaiting.first),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: context.palette.amber.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color:
+                            context.palette.amber.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.hourglass_top_rounded,
+                            size: 16, color: context.palette.amberDark),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${state.pendingWaiting.length} catatan '
+                            'menunggu konfirmasi - ketuk untuk jawab',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.palette.amberDark,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.section),
               // ---- Hari ini (max 3). Empty states TEACH. ----
               Row(

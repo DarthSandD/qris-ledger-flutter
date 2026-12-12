@@ -4,8 +4,18 @@ Local-first personal finance ledger for QRIS payments in Indonesia.
 
 Scan a QRIS code once, parse it offline (EMVCo TLV + CRC16 CCITT-FALSE),
 confirm, hand off to your own e-wallet / bank app, record locally
-(Pending → Paid / Cancelled) with ledger, insights, salary split, limits,
-and Strict Mode.
+(Pending, then Paid / Cancelled) with ledger, insights, salary split,
+limits, and Strict Mode.
+
+Capture modes (v2.4.0), chosen at first setup: Scan Dulu (default,
+scan in Saku, pocket check before paying, handoff, one-tap
+"Sudah bayar?" confirmation on return, 10-minute fallback reminder,
+24-hour pending expiry) or Otomatis (opt-in: reads payment-success
+notifications only from apps the user selected, parses on-device,
+raw notification text never stored; dedup confirms a matching
+pending record instead of double-counting). Daily pocket-cap
+heads-ups at 80%/100%, 21:00 evening recap, weekly pattern note in
+Insights. Never screen recording, never SMS reading.
 
 **What it is NOT:** not a bank, not a payment processor. No money moves here.
 No bank login, no auto-pay, no auto-debit, no credentials. No QRIS payload

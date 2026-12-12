@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../brand.dart';
+import '../capture.dart';
 import '../coach.dart';
 import '../native.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'akun_section.dart';
+import 'capture_mode_widgets.dart';
+import 'pending_confirm_sheet.dart';
 import 'unlock_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -21,26 +24,42 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   bool _usageGranted = false;
   bool _overlayGranted = false;
   bool _a11yGranted = false;
+  bool _notifGranted = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshGrants();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshGrants();
   }
 
   Future<void> _refreshGrants() async {
     final u = await NativeBridge.isUsageGranted();
     final o = await NativeBridge.isOverlayGranted();
     final a = await NativeBridge.isAccessibilityEnabled();
+    final n = await NativeBridge.isNotificationAccessEnabled();
     if (mounted) {
       setState(() {
         _usageGranted = u;
         _overlayGranted = o;
         _a11yGranted = a;
+        _notifGranted = n;
       });
     }
   }
@@ -457,6 +476,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+
+                const SizedBox(height: 12),
+                // Cara mencatat: Scan Dulu / Otomatis (capture modes).
+                // Mirrors the Bantu Isi card pattern above.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Cara mencatat',
+                            style:
+                                TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sekarang: ${state.captureMode.label}. '
+                          'Scan Dulu mencatat sebelum kamu bayar. '
+                          'Otomatis mencatat dari notifikasi pembayaran '
+                          'berhasil di aplikasi pilihanmu.',
+                          style: TextStyle(
+                              color: context.palette.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 12),
+                        CaptureModeCards(
+                          selected: state.captureMode,
+                          onSelect: (mode) async {
+                            if (mode == state.captureMode) return;
+                            if (mode == CaptureMode.automatic) {
+                              final ok =
+                                  await showOtomatisSetup(context);
+                              if (!context.mounted) return;
+                              showToast(
+                                context,
+                                ok
+                                    ? 'Otomatis aktif. Pembayaran berikutnya tercatat sendiri.'
+                                    : 'Tetap pakai Scan Dulu.',
+                              );
+                            } else {
+                              await state
+                                  .setCaptureMode(CaptureMode.scanFirst);
+                              if (context.mounted) {
+                                showToast(context,
+                                    'Scan Dulu aktif. Saku berhenti membaca notifikasi.');
+                              }
+                            }
+                            await _refreshGrants();
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        const OtomatisExplanation(),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Status izin akses notifikasi: '
+                          '${_notifGranted ? 'AKTIF' : 'BELUM AKTIF'}. '
+                          'Izin ini kamu berikan sendiri di Pengaturan '
+                          'sistem; Saku tidak bisa menyalakannya sendiri.',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _notifGranted
+                                ? context.palette.tealDark
+                                : context.palette.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: () async {
+                            await NativeBridge
+                                .openNotificationAccessSettings();
+                            await _refreshGrants();
+                          },
+                          child: const Text(
+                              'Buka Pengaturan Akses Notifikasi'),
+                        ),
+                        if (state.captureMode ==
+                            CaptureMode.automatic) ...[
+                          const SizedBox(height: 12),
+                          AutoWalletPicker(
+                            selectedPackages: state.autoWalletPackages,
+                            onToggle: (pkg, selected) async {
+                              final next = {
+                                ...state.autoWalletPackages
+                              };
+                              if (selected) {
+                                next.add(pkg);
+                              } else {
+                                next.remove(pkg);
+                              }
+                              await state.setAutoWalletPackages(next);
+                            },
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        const Text('Yang Saku baca',
+                            style:
+                                TextStyle(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        if (state.autoTransactions.isEmpty)
+                          Text(
+                            'Belum ada catatan Otomatis. Nanti setiap '
+                            'catatan otomatis muncul di sini: nominal, '
+                            'toko, dan aplikasi sumbernya saja.',
+                            style: TextStyle(
+                                color: context.palette.muted,
+                                fontSize: 12),
+                          )
+                        else
+                          for (final tx
+                              in state.autoTransactions.take(20))
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                  '${tx.merchant} - ${state.displayAmt(tx.amount)}'),
+                              subtitle: Text(
+                                  'Otomatis - ${tx.sourceApp} - ${tx.category}'),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete_outline),
+                                tooltip: 'Hapus catatan ini',
+                                onPressed: () async {
+                                  await state.deleteTransaction(tx.id);
+                                  if (context.mounted) {
+                                    showToast(
+                                        context, 'Catatan dihapus.');
+                                  }
+                                },
+                              ),
+                              onTap: () =>
+                                  showEditEntrySheet(context, tx),
+                            ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 // PIN.
                 Card(
@@ -606,6 +758,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           '• Kode QRIS tidak disimpan dan tidak dikirim ke server.\n'
                           '• Mode Tegas cuma tahu aplikasi apa yang kamu buka. '
                           'Isi layar, ketikan, dan tangkapan layarmu tidak pernah dibaca.\n'
+                          '• Otomatis hanya aktif kalau kamu memilihnya, dan hanya '
+                          'membaca notifikasi pembayaran berhasil dari aplikasi '
+                          'pilihanmu: nominal, nama toko, aplikasi sumber. Isi chat, '
+                          'OTP, dan saldo tidak pernah dibaca, teks notifikasi '
+                          'aslinya tidak disimpan.\n'
                           '• Bantu Isi Nominal hanya aktif kalau kamu menyalakannya, dan '
                           'hanya membaca balik kolom nominal yang baru diisinya untuk '
                           'memeriksa digitnya. Isi layar lain tidak dibaca, tidak dicatat.\n'

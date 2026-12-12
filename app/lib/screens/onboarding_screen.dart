@@ -1,10 +1,12 @@
 /// Saku onboarding — first run only.
 ///
-/// 3 intro pages (one job each) + salary setup BEFORE Home:
+/// 3 intro pages (one job each) + capture-mode choice + salary setup
+/// BEFORE Home:
 ///   1) Scan QRIS sekali
 ///   2) Langsung tercatat
 ///   3) Jaga gajimu
-///   4) Salary setup (gaji + tanggal gajian 1–31 + split presets/custom,
+///   4) Mau dicatat gimana? (Scan Dulu default / Otomatis opt-in)
+///   5) Salary setup (gaji + tanggal gajian 1-31 + split presets/custom,
 ///      must sum 100%, one plain-language line per bucket).
 ///
 /// First-run flag: SharedPreferences primary, Hive `meta` box fallback —
@@ -21,11 +23,13 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../capture.dart';
 import '../format/rupiah.dart';
 import '../models.dart';
 import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
+import 'capture_mode_widgets.dart';
 
 /// First-run flag storage. Both backends are written; either can answer.
 class OnboardingPrefs {
@@ -122,6 +126,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _wantsCtrl;
   late final TextEditingController _savingsCtrl;
   bool _saving = false;
+  // Capture-mode choice: Scan Dulu preselected, Otomatis opt-in.
+  CaptureMode _captureMode = CaptureMode.scanFirst;
 
   @override
   void initState() {
@@ -164,12 +170,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
   }
 
-  bool get _onSalaryPage => widget.salaryOnly || _page == _introPages.length;
+  bool get _onCapturePage => !widget.salaryOnly && _page == _introPages.length;
+
+  bool get _onSalaryPage =>
+      widget.salaryOnly || _page == _introPages.length + 1;
 
   Future<void> _skip() async {
-    // Skip without saving salary — it can be set later from Gaji.
-    if (!widget.salaryOnly) await OnboardingPrefs.markDone();
+    // Skip without saving salary: it can be set later from Gaji.
+    // Skipping the capture choice means Scan Dulu, marked as seen so
+    // the one-time prompt never appears for this user.
+    if (!widget.salaryOnly) {
+      // State flips synchronously inside setCaptureMode; persistence
+      // must never block leaving onboarding.
+      unawaited(AppState.instance.setCaptureMode(CaptureMode.scanFirst));
+      await OnboardingPrefs.markDone();
+    }
     widget.onDone?.call();
+  }
+
+  /// Lanjut from the capture page. Otomatis runs its setup sheet
+  /// (explanation, system grant, wallet picker); declining there
+  /// continues setup in Scan Dulu, never a dead end.
+  Future<void> _captureNext() async {
+    if (_captureMode == CaptureMode.automatic) {
+      final ok = await showOtomatisSetup(context);
+      if (!mounted) return;
+      if (!ok) {
+        setState(() => _captureMode = CaptureMode.scanFirst);
+        unawaited(
+            AppState.instance.setCaptureMode(CaptureMode.scanFirst));
+        if (mounted) {
+          showToast(context,
+              'Tidak apa-apa, kita pakai Scan Dulu. Bisa diganti kapan saja di Pengaturan.');
+        }
+      }
+    } else {
+      unawaited(AppState.instance.setCaptureMode(CaptureMode.scanFirst));
+    }
+    if (mounted) _next();
   }
 
   Future<void> _finish() async {
@@ -279,6 +317,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         SingleChildScrollView(
                           padding:
                               const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                          child: _captureForm(),
+                        ),
+                        SingleChildScrollView(
+                          padding:
+                              const EdgeInsets.fromLTRB(20, 8, 20, 16),
                           child: _salaryForm(),
                         ),
                       ],
@@ -317,7 +360,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: FilledButton(
                       onPressed: _saving
                           ? null
-                          : (_onSalaryPage ? _finish : _next),
+                          : _onSalaryPage
+                              ? _finish
+                              : _onCapturePage
+                                  ? _captureNext
+                                  : _next,
                       child: Text(
                         _onSalaryPage
                             ? (_saving
@@ -388,6 +435,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _captureForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Mau dicatat gimana?',
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Pilih cara Saku mencatat pengeluaranmu. '
+          'Bisa diganti kapan saja di Pengaturan.',
+          style: AppType.body.copyWith(color: context.palette.muted),
+        ),
+        const SizedBox(height: 20),
+        CaptureModeCards(
+          selected: _captureMode,
+          onSelect: (mode) => setState(() => _captureMode = mode),
+        ),
+      ],
     );
   }
 

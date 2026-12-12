@@ -1,4 +1,4 @@
-/// Saku v2.1.0 — native Flutter, no WebView.
+/// Saku v2.4.0 - native Flutter, no WebView.
 ///
 /// Local-first: Hive is the source of truth. Supabase (when configured via
 /// --dart-define) adds per-user auth + sync + realtime; without it the app
@@ -12,12 +12,17 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import 'capture.dart';
+import 'motion.dart';
+import 'native.dart';
 import 'screens/auth_gate.dart';
+import 'screens/capture_mode_widgets.dart';
 import 'screens/gaji_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/insights_screen.dart';
 import 'screens/ledger_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/pending_confirm_sheet.dart';
 import 'screens/scan_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/supabase_service.dart';
@@ -289,9 +294,16 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
+class _HomeShellState extends State<HomeShell>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _tab = 0;
   double _fabScale = 1.0;
+
+  // Pending records answered "Nanti" this session: do not re-ask
+  // until the next cold start or the 10-minute reminder tap.
+  final Set<String> _snoozedPending = {};
+  bool _sheetShowing = false;
+  bool _capturePromptChecked = false;
 
   @override
   void initState() {
@@ -302,6 +314,181 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     // happens right after the onboarding-to-Home transition, and the UI
     // dump dies with the guest, so the dump alone can never answer it).
     debugPrint('SAKU_HOME_RENDERED');
+    WidgetsBinding.instance.addObserver(this);
+    NativeBridge.installIncomingHandler();
+    NativeBridge.onLaunchAction = _handleLaunchAction;
+    // Cold start from a notification tap, then the normal resume
+    // checks (expire, drain Otomatis queue, pending prompt, and the
+    // one-time capture choice for existing users).
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final action = await NativeBridge.takeLaunchAction();
+      if (action != null) await _handleLaunchAction(action);
+      await _onResumeChecks();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (NativeBridge.onLaunchAction == _handleLaunchAction) {
+      NativeBridge.onLaunchAction = null;
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _onResumeChecks();
+    }
+  }
+
+  /// Every return to Saku: expire stale pending, drain the Otomatis
+  /// queue (which may confirm a pending record by dedup), then ask
+  /// "Sudah bayar?" about the newest fresh pending record.
+  Future<void> _onResumeChecks() async {
+    final state = AppState.instance;
+    if (!state.ready) return;
+    await state.expirePending();
+    await state.drainAutoPayments();
+    if (!mounted) return;
+    if (!_capturePromptChecked) {
+      _capturePromptChecked = true;
+      if (!state.captureChoiceSeen) {
+        await _showCaptureChoicePrompt();
+        if (!mounted) return;
+      }
+    }
+    await _maybeAskPending();
+  }
+
+  Future<void> _maybeAskPending() async {
+    if (_sheetShowing || !mounted) return;
+    final state = AppState.instance;
+    final tx = nextPendingToAsk(
+      state.transactions,
+      DateTime.now().millisecondsSinceEpoch,
+      snoozedIds: _snoozedPending,
+    );
+    if (tx == null) return;
+    _sheetShowing = true;
+    final answer = await showPendingConfirmSheet(context, tx);
+    _sheetShowing = false;
+    if (answer == PendingAnswer.later) {
+      _snoozedPending.add(tx.id);
+    } else {
+      // Answered one: ask about the next fresh pending, if any.
+      await _maybeAskPending();
+    }
+  }
+
+  /// Notification tap actions: pending reminder opens the confirm
+  /// sheet for that record; tercatat opens the entry editor.
+  Future<void> _handleLaunchAction(Map<String, dynamic> action) async {
+    final state = AppState.instance;
+    await state.expirePending();
+    await state.drainAutoPayments();
+    if (!mounted) return;
+    final kind = (action['action'] ?? '').toString();
+    final txId = (action['txId'] ?? '').toString();
+    if (kind == 'pending' && txId.isNotEmpty) {
+      _snoozedPending.remove(txId);
+      for (final tx in state.transactions) {
+        if (tx.id == txId && tx.status == 'Pending' && !_sheetShowing) {
+          _sheetShowing = true;
+          final answer = await showPendingConfirmSheet(context, tx);
+          _sheetShowing = false;
+          if (answer == PendingAnswer.later) _snoozedPending.add(tx.id);
+          return;
+        }
+      }
+    } else if (kind == 'edit') {
+      // The auto entry may have just been created by the drain above;
+      // fall back to the newest auto entry when the id is unknown.
+      var target = state.transactions
+          .where((t) => t.id == txId)
+          .toList();
+      if (target.isEmpty && state.autoTransactions.isNotEmpty) {
+        target = [state.autoTransactions.first];
+      }
+      if (target.isNotEmpty && !_sheetShowing) {
+        _sheetShowing = true;
+        await showEditEntrySheet(context, target.first);
+        _sheetShowing = false;
+      }
+    }
+  }
+
+  /// One-time capture choice for existing users after updating.
+  /// Skipping keeps Scan Dulu and never shows again.
+  Future<void> _showCaptureChoicePrompt() async {
+    if (_sheetShowing || !mounted) return;
+    _sheetShowing = true;
+    var selected = CaptureMode.scanFirst;
+    final chosen = await showModalBottomSheet<CaptureMode>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Container(
+          decoration: BoxDecoration(
+            color: ctx.palette.card.withValues(alpha: 0.96),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadii.sheet),
+            ),
+            border: Border.all(color: ctx.palette.glassBorder),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: SakuSheetHandle()),
+                const SizedBox(height: 14),
+                const Text(
+                  'Mau dicatat gimana?',
+                  style:
+                      TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Cara baru di Saku. Pilih sekali saja, '
+                  'bisa diganti kapan saja di Pengaturan.',
+                  style: TextStyle(color: ctx.palette.muted),
+                ),
+                const SizedBox(height: 16),
+                CaptureModeCards(
+                  selected: selected,
+                  onSelect: (mode) => setSheet(() => selected = mode),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(selected),
+                  child: const Text('Lanjut'),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      Navigator.of(ctx).pop(CaptureMode.scanFirst),
+                  child: const Text('Lewati'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    _sheetShowing = false;
+    if (!mounted) return;
+    final state = AppState.instance;
+    if (chosen == CaptureMode.automatic) {
+      final ok = await showOtomatisSetup(context);
+      if (!ok) {
+        await state.setCaptureMode(CaptureMode.scanFirst);
+      }
+    } else {
+      await state.setCaptureMode(CaptureMode.scanFirst);
+    }
   }
 
   String _syncText() {

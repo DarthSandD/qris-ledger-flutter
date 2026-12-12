@@ -16,6 +16,7 @@ import '../qris_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'handoff_sheet.dart';
+import 'pending_confirm_sheet.dart';
 import 'scan_screen.dart';
 
 const _statusLabels = {
@@ -339,6 +340,16 @@ class _LedgerScreenState extends State<LedgerScreen> {
                                       CategoryPill(
                                           category: tx.category),
                                       StatusPill(status: tx.status),
+                                      if (tx.source == 'auto')
+                                        Chip(
+                                          label: Text(
+                                              'Otomatis - ${tx.sourceApp}'),
+                                          visualDensity:
+                                              VisualDensity.compact,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize
+                                                  .shrinkWrap,
+                                        ),
                                     ],
                                   ),
                                   trailing: Row(
@@ -362,6 +373,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
                                             const PopupMenuItem(
                                                 value: 'cancel',
                                                 child: Text('Batalkan')),
+                                          const PopupMenuItem(
+                                              value: 'edit',
+                                              child: Text('Ubah kategori')),
                                           const PopupMenuItem(
                                               value: 'handoff',
                                               child: Text('Bayar')),
@@ -399,6 +413,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
       case 'cancel':
         await state.updateTransaction(tx.copyWith(status: 'Cancelled'));
         if (context.mounted) showToast(context, 'Transaksi dibatalkan.');
+        break;
+      case 'edit':
+        await showEditEntrySheet(context, tx);
         break;
       case 'handoff':
         await showHandoffSheet(context, tx: tx);

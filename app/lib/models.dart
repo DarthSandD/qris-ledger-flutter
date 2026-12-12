@@ -39,6 +39,8 @@ class Transaction {
     this.deviceId = '',
     this.updatedAt,
     this.dirty = false,
+    this.source = 'scan',
+    this.sourceApp = '',
   });
 
   final String id;
@@ -52,6 +54,13 @@ class Transaction {
   final String wallet;
   final String note;
   final String status; // Pending | Paid | Cancelled
+  // How this record was captured: 'scan' (Scan Dulu), 'manual', or
+  // 'auto' (Otomatis notification). Local-only: never sent to Supabase,
+  // so sync keeps working against the existing schema.
+  final String source;
+  // For source == 'auto': the app whose payment notification was read,
+  // e.g. 'GoPay'. Shown in Riwayat as "Otomatis - GoPay".
+  final String sourceApp;
   final String deviceId;
   final int? updatedAt; // epoch ms, for sync last-write-wins
   final bool dirty;
@@ -65,11 +74,14 @@ class Transaction {
     int? updatedAt,
     bool? dirty,
     String? deviceId,
+    String? source,
+    String? sourceApp,
+    String? merchant,
   }) =>
       Transaction(
         id: id,
         ts: ts,
-        merchant: merchant,
+        merchant: merchant ?? this.merchant,
         city: city,
         nmid: nmid,
         mcc: mcc,
@@ -78,6 +90,8 @@ class Transaction {
         wallet: wallet ?? this.wallet,
         note: note ?? this.note,
         status: status ?? this.status,
+        source: source ?? this.source,
+        sourceApp: sourceApp ?? this.sourceApp,
         deviceId: deviceId ?? this.deviceId,
         updatedAt: updatedAt ?? this.updatedAt,
         dirty: dirty ?? this.dirty,
@@ -95,6 +109,8 @@ class Transaction {
         'wallet': wallet,
         'note': note,
         'status': status,
+        'source': source,
+        'sourceApp': sourceApp,
         'deviceId': deviceId,
         'updatedAt': updatedAt,
         'dirty': dirty,
@@ -119,6 +135,10 @@ class Transaction {
       wallet: sanitizeText(m['wallet']?.toString(), 40, 'Custom / Lainnya'),
       note: sanitizeText(m['note']?.toString(), 120),
       status: ['Pending', 'Paid', 'Cancelled'].contains(status) ? status : 'Pending',
+      source: ['scan', 'manual', 'auto'].contains(m['source'])
+          ? m['source'].toString()
+          : 'scan',
+      sourceApp: sanitizeText(m['sourceApp']?.toString(), 40),
       deviceId: (m['deviceId'] ?? m['device_id'] ?? '').toString(),
       updatedAt: (m['updatedAt'] ?? m['updated_at']) is num
           ? ((m['updatedAt'] ?? m['updated_at']) as num).toInt()

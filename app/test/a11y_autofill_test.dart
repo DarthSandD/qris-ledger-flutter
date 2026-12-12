@@ -165,7 +165,7 @@ void main() {
         'toggle present and off', (tester) async {
       await pumpSettings(tester);
       expect(find.text('Bantu Isi Nominal'), findsOneWidget);
-      expect(find.textContaining('BELUM AKTIF'), findsOneWidget);
+      expect(find.textContaining('Status izin Aksesibilitas: BELUM AKTIF'), findsOneWidget);
       expect(find.text('Buka Pengaturan Aksesibilitas'), findsOneWidget);
       // The rails are stated in the UI, not just in code comments.
       expect(find.textContaining('TIDAK pernah dilakukan'), findsOneWidget);

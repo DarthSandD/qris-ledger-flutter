@@ -7,7 +7,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 
+import '../capture.dart';
 import '../coach.dart';
 import '../format/rupiah.dart';
 import '../models.dart';
@@ -83,6 +85,11 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _saveAndHandoff(Transaction tx) async {
+    // Android 13+: the 10-minute "Sudah bayar?" fallback reminder
+    // needs the runtime notification permission. Ask once, in context.
+    try {
+      await Permission.notification.request();
+    } catch (_) {}
     await AppState.instance.addTransaction(tx);
     SakuHaptics.scanSuccess();
     if (!mounted) return;
@@ -115,6 +122,20 @@ class _ScanScreenState extends State<ScanScreen> {
           builder: (ctx, setSheet) {
             final amount =
                 parseRupiah(amountCtrl.text).toDouble();
+            // Cek impuls pra-bayar: sisa kantong setelah ini + total
+            // hari ini + pembelian ke berapa. Fakta saja, tanpa
+            // kalimat menghakimi.
+            ImpulseCheck? impulse;
+            if (amount > 0) {
+              final state = AppState.instance;
+              impulse = impulseCheck(
+                txs: state.transactions,
+                category: category,
+                amount: amount.round(),
+                statuses: state.bucketStatuses(),
+                hasSalary: state.salary.salary > 0,
+              );
+            }
             // Penjaga pra-simpan: simulasi mendorong kantong melewati batas.
             String? guard;
             if (amount > 0) {
@@ -249,6 +270,37 @@ class _ScanScreenState extends State<ScanScreen> {
                       decoration:
                           const InputDecoration(labelText: 'Catatan (opsional)'),
                     ),
+                    if (impulse != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: context.palette.teal
+                              .withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (impulse.pocketLine != null)
+                              Text(
+                                impulse.pocketLine!,
+                                style: TextStyle(
+                                  color: context.palette.tealDark,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            Text(
+                              impulse.todayLine,
+                              style: TextStyle(
+                                color: context.palette.tealDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (guard != null) ...[
                       const SizedBox(height: 12),
                       Container(
@@ -445,6 +497,7 @@ class _ScanScreenState extends State<ScanScreen> {
                           wallet: wallet,
                           note: noteCtrl.text,
                           status: 'Pending',
+                          source: 'manual',
                         );
                         _payload = null;
                         Navigator.of(ctx).pop();

@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Evening recap alarm survives reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Android 11+ package visibility: without these declarations,
@@ -82,6 +84,35 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/saku_accessibility_service" />
         </service>
+        <!-- Otomatis (opt-in capture mode): reads ONLY payment-success
+             notifications from apps the user selected, parses on-device,
+             queues parsed fields only. Raw notification text is never
+             stored. Inert until the user picks Otomatis, selects apps,
+             and grants notification access in system Settings. -->
+        <service
+            android:name=".SakuNotificationListener"
+            android:exported="true"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".CaptureAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.darren.qrisledger.CAPTURE_PENDING" />
+                <action android:name="com.darren.qrisledger.CAPTURE_RECAP" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".CaptureAlarmReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -5,6 +5,8 @@ library;
 /// Pumps [OnboardingScreen] and asserts:
 /// * 3 intro pages exist: "Scan QRIS sekali", "Langsung tercatat",
 ///   "Jaga gajimu".
+/// * a capture-mode choice page exists: "Mau dicatat gimana?" with
+///   Scan Dulu (preselected) and Otomatis cards.
 /// * a salary setup step exists ("Gaji" / payday / split copy).
 /// * "Lewati" (skip) exists.
 ///
@@ -102,16 +104,19 @@ void main() {
       const MethodChannel('qris_ledger_native'),
       (MethodCall call) async {
         if (call.method == 'isUsageGranted' ||
-            call.method == 'isOverlayGranted') {
+            call.method == 'isOverlayGranted' ||
+            call.method == 'isNotificationAccessEnabled') {
           return false;
         }
+        if (call.method == 'drainAutoPayments') return <dynamic>[];
         return null;
       },
     );
     await AppState.instance.init();
   });
 
-  testWidgets('onboarding: 3 intro pages + salary setup + Lewati',
+  testWidgets(
+      'onboarding: 3 intro pages + capture choice + salary + Lewati',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(theme: appTheme, home: OnboardingScreen()),
@@ -137,9 +142,19 @@ void main() {
       reason: 'intro page 3 "Jaga gajimu" must exist',
     );
 
-    // Salary setup: may be the next step after the intro pages.
+    // Capture-mode choice page, between intro and salary setup.
+    expect(
+      await _ensureVisible(tester, 'Mau dicatat gimana?'),
+      isTrue,
+      reason: 'capture choice page must exist in first setup',
+    );
+    expect(find.text('Scan Dulu'), findsWidgets);
+    expect(find.text('Otomatis'), findsWidgets);
+    expect(find.textContaining('Tanpa izin tambahan'), findsWidgets);
+
+    // Salary setup: the step after the capture choice.
     var salaryFound = _salarySetupVisible();
-    for (var i = 0; i < 2 && !salaryFound; i++) {
+    for (var i = 0; i < 3 && !salaryFound; i++) {
       await _advance(tester);
       salaryFound = _salarySetupVisible();
     }

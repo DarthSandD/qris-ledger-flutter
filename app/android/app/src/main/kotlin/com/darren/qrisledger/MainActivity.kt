@@ -22,6 +22,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -33,8 +34,13 @@ import org.json.JSONObject
  *  openApp, isAppInstalled, openStoreListing, openUsageSettings,
  *  openOverlaySettings, isUsageGranted, isOverlayGranted, updateStrictState,
  *  startStrictService, stopStrictService, isAccessibilityEnabled,
- *  openAccessibilitySettings, armAutofill, disarmAutofill.
- *  Incoming: onAutofillStatus (native -> Dart, {status}).
+ *  openAccessibilitySettings, armAutofill, disarmAutofill,
+ *  isNotificationAccessEnabled, openNotificationAccessSettings,
+ *  setCaptureConfig, drainAutoPayments, schedulePendingReminder,
+ *  cancelPendingReminder, showLocalNotification, scheduleEveningRecap,
+ *  pushPocketSnapshot, takeLaunchAction.
+ *  Incoming: onAutofillStatus (native -> Dart, {status}),
+ *  onLaunchAction (native -> Dart, {action, txId}).
  *
  * Strict state is stored in SharedPreferences "qris_strict"
  * (enabled, overBuckets, unlockedUntil) and consumed by StrictWatchService.
@@ -46,8 +52,38 @@ class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureLaunchAction(intent)?.let { action ->
+            mainHandler.post {
+                try {
+                    methodChannel?.invokeMethod("onLaunchAction", action)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    /** Notification-tap extras -> launch action map, or null. */
+    private fun captureLaunchAction(intent: Intent?): Map<String, String>? {
+        val action = intent?.getStringExtra("saku_action") ?: return null
+        if (action.isEmpty()) return null
+        return mapOf(
+            "action" to action,
+            "txId" to (intent.getStringExtra("saku_tx_id") ?: "")
+        )
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Cold start from a notification tap: stash for takeLaunchAction.
+        captureLaunchAction(intent)?.let { action ->
+            CaptureStore.prefs(this).edit()
+                .putString("launchAction", action["action"])
+                .putString("launchTxId", action["txId"])
+                .apply()
+        }
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
         methodChannel = channel
         // Route autofill session reports to Dart. If the engine is gone
@@ -147,6 +183,116 @@ class MainActivity : FlutterActivity() {
                     "disarmAutofill" -> {
                         AutofillSessionStore.disarm()
                         result.success(null)
+                    }
+                    // Cara mencatat (capture modes, v2.4.0).
+                    "isNotificationAccessEnabled" -> {
+                        result.success(
+                            NotificationManagerCompat
+                                .getEnabledListenerPackages(this)
+                                .contains(packageName)
+                        )
+                    }
+                    "openNotificationAccessSettings" -> {
+                        try {
+                            startActivity(
+                                Intent(
+                                    Settings
+                                        .ACTION_NOTIFICATION_LISTENER_SETTINGS
+                                )
+                            )
+                        } catch (_: Exception) {
+                            try {
+                                startActivity(
+                                    Intent(Settings.ACTION_SETTINGS)
+                                )
+                            } catch (_: Exception) {
+                            }
+                        }
+                        result.success(null)
+                    }
+                    "setCaptureConfig" -> {
+                        val mode = call.argument<String>("mode") ?: "scan"
+                        @Suppress("UNCHECKED_CAST")
+                        val packages =
+                            (call.argument<List<String>>("packages")
+                                ?: emptyList())
+                        CaptureStore.setConfig(this, mode, packages)
+                        result.success(null)
+                    }
+                    "drainAutoPayments" -> {
+                        result.success(CaptureStore.drain(this))
+                    }
+                    "schedulePendingReminder" -> {
+                        CaptureAlarms.schedulePendingReminder(
+                            this,
+                            call.argument<String>("txId") ?: "",
+                            call.argument<String>("merchant") ?: "",
+                            call.argument<Number>("amount")?.toLong() ?: 0L,
+                            call.argument<Number>("delayMs")?.toLong()
+                                ?: 600_000L
+                        )
+                        result.success(null)
+                    }
+                    "cancelPendingReminder" -> {
+                        CaptureAlarms.cancelPendingReminder(
+                            this,
+                            call.argument<String>("txId") ?: ""
+                        )
+                        result.success(null)
+                    }
+                    "showLocalNotification" -> {
+                        CaptureStore.postNotification(
+                            this,
+                            id = call.argument<Number>("id")?.toInt()
+                                ?: 7000,
+                            channel = CaptureStore.CHANNEL_REMINDERS,
+                            title = call.argument<String>("title") ?: "Saku",
+                            body = call.argument<String>("body") ?: "",
+                            action = call.argument<String>("action") ?: "",
+                            txId = call.argument<String>("txId") ?: ""
+                        )
+                        result.success(null)
+                    }
+                    "scheduleEveningRecap" -> {
+                        val body = call.argument<String>("body") ?: ""
+                        CaptureStore.prefs(this).edit()
+                            .putString("recapBody", body).apply()
+                        CaptureAlarms.scheduleEveningRecap(
+                            this,
+                            call.argument<Number>("hour")?.toInt() ?: 21,
+                            call.argument<Number>("minute")?.toInt() ?: 0
+                        )
+                        result.success(null)
+                    }
+                    "pushPocketSnapshot" -> {
+                        CaptureStore.prefs(this).edit()
+                            .putLong(
+                                "pocketNeeds",
+                                call.argument<Number>("needsRemaining")
+                                    ?.toLong() ?: 0L
+                            )
+                            .putLong(
+                                "pocketWants",
+                                call.argument<Number>("wantsRemaining")
+                                    ?.toLong() ?: 0L
+                            )
+                            .apply()
+                        result.success(null)
+                    }
+                    "takeLaunchAction" -> {
+                        val prefs = CaptureStore.prefs(this)
+                        val action = prefs.getString("launchAction", null)
+                        if (action.isNullOrEmpty()) {
+                            result.success(null)
+                        } else {
+                            val txId =
+                                prefs.getString("launchTxId", "") ?: ""
+                            prefs.edit().remove("launchAction")
+                                .remove("launchTxId").apply()
+                            result.success(
+                                mapOf("action" to action, "txId" to txId)
+                            )
+                        }
                     }
                     else -> result.notImplemented()
                 }
