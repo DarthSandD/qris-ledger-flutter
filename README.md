@@ -1,4 +1,6 @@
-# QRIS Ledger
+# Saku
+
+QRIS expense ledger by Darren Labs.
 
 Local-first personal finance ledger for QRIS payments in Indonesia.
 
@@ -29,7 +31,6 @@ ever leaves the device — never persisted, never synced, never exported.
 - `supabase/` — Supabase backend: `migrations/001_init.sql` (4 tables,
   Row Level Security per user, no raw QRIS column), setup guide in
   `supabase/README.md`.
-- `.github/workflows/build-apk.yml` — CI: analyze + test + `flutter build apk --release`.
 
 ## Run locally
 
@@ -39,15 +40,9 @@ flutter pub get
 flutter run
 ```
 
-## Build a release APK (CI, official toolchain)
+## Android build
 
-Push to `main` — GitHub Actions runs `flutter analyze`, `flutter test`,
-then `flutter build apk --release` and uploads the APK as the
-`qris-ledger-apk` artifact (14-day retention).
-
-The CI APK is **debug-signed** (release build type, debug signing config)
-for sideloading — it is not a Play Store release. Uninstall any older
-`com.darren.qrisledger` build signed with a different key first.
+Saku is currently distributed as an Android APK by Darren Labs for sideloading. It is not a Play Store release. Uninstall any older `com.darren.qrisledger` build signed with a different key first.
 
 ## Supabase (optional, for multi-device sync)
 
@@ -66,7 +61,11 @@ key must never go in the app. See `supabase/README.md`.
 ## Security
 
 - No secrets in this repo: no `.env`, no keystore, no APK, no keys.
-- `.gitignore` covers all of them. CI needs no secrets.
+- `.gitignore` covers local secret and signing files.
 - Strict Mode reads only the foreground **package name** via
   `UsageStatsManager` — never app content, keystrokes, screenshots, or
   notification content. No `AccessibilityService` anywhere.
+
+## Support
+
+Saku is maintained by Darren Labs. Use [GitHub Issues](https://github.com/DarthSandD/qris-ledger-flutter/issues) for bugs and feature requests. For Darren Labs projects and contact routes, see [darrenlabs.pages.dev](https://darrenlabs.pages.dev/).
